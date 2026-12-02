@@ -1,0 +1,1295 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Library = {}
+Library.__index = Library
+Library.Version = "1.0.0"
+
+local Theme = {
+    Background = Color3.fromRGB(13, 14, 21),
+    Surface = Color3.fromRGB(23, 24, 34),
+    SurfaceSoft = Color3.fromRGB(31, 32, 45),
+    SurfaceHover = Color3.fromRGB(42, 42, 59),
+    Text = Color3.fromRGB(245, 244, 250),
+    Muted = Color3.fromRGB(151, 151, 170),
+    Accent = Color3.fromRGB(171, 113, 255),
+    AccentSoft = Color3.fromRGB(113, 75, 190),
+    Green = Color3.fromRGB(146, 239, 190),
+    Border = Color3.fromRGB(255, 255, 255),
+}
+
+local function New(className, properties, parent)
+    local object = Instance.new(className)
+    for property, value in pairs(properties or {}) do
+        object[property] = value
+    end
+    object.Parent = parent
+    return object
+end
+
+local function Corner(parent, radius)
+    return New("UICorner", { CornerRadius = UDim.new(0, radius or 16) }, parent)
+end
+
+local function Stroke(parent, color, transparency, thickness)
+    return New("UIStroke", {
+        Color = color or Theme.Border,
+        Transparency = transparency or 0.86,
+        Thickness = thickness or 1,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+    }, parent)
+end
+
+local function Padding(parent, left, top, right, bottom)
+    return New("UIPadding", {
+        PaddingLeft = UDim.new(0, left or 0),
+        PaddingTop = UDim.new(0, top or 0),
+        PaddingRight = UDim.new(0, right or 0),
+        PaddingBottom = UDim.new(0, bottom or 0),
+    }, parent)
+end
+
+local function List(parent, padding, direction, horizontalAlignment)
+    return New("UIListLayout", {
+        Padding = UDim.new(0, padding or 0),
+        FillDirection = direction or Enum.FillDirection.Vertical,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        HorizontalAlignment = horizontalAlignment or Enum.HorizontalAlignment.Left,
+    }, parent)
+end
+
+local function Tween(object, duration, properties, style)
+    local animation = TweenService:Create(object, TweenInfo.new(duration or 0.18, style or Enum.EasingStyle.Quart, Enum.EasingDirection.Out), properties)
+    animation:Play()
+    return animation
+end
+
+local function Text(parent, content, size, color, font, properties)
+    local parentZ = parent and parent:IsA("GuiObject") and parent.ZIndex or 1
+    local defaults = {
+        ZIndex = parentZ + 1,
+        BackgroundTransparency = 1,
+        Text = tostring(content or ""),
+        TextSize = size or 14,
+        TextColor3 = color or Theme.Text,
+        Font = font or Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        BorderSizePixel = 0,
+    }
+    for key, value in pairs(properties or {}) do
+        defaults[key] = value
+    end
+    return New("TextLabel", defaults, parent)
+end
+
+local function Button(parent, content, size, properties)
+    local parentZ = parent and parent:IsA("GuiObject") and parent.ZIndex or 1
+    local defaults = {
+        ZIndex = parentZ + 1,
+        AutoButtonColor = false,
+        BackgroundColor3 = Theme.SurfaceSoft,
+        BorderSizePixel = 0,
+        Text = tostring(content or ""),
+        TextColor3 = Theme.Text,
+        TextSize = 14,
+        Font = Enum.Font.GothamMedium,
+        Size = size or UDim2.new(1, 0, 0, 40),
+    }
+    for key, value in pairs(properties or {}) do
+        defaults[key] = value
+    end
+    local button = New("TextButton", defaults, parent)
+    Corner(button, 12)
+    return button
+end
+
+local function SafeCallback(callback, ...)
+    if type(callback) ~= "function" then
+        return
+    end
+    local ok, err = pcall(callback, ...)
+    if not ok then
+        warn("[AureliaUI] " .. tostring(err))
+    end
+end
+
+local function FormatNumber(value, decimals)
+    decimals = math.clamp(tonumber(decimals) or 0, 0, 4)
+    return string.format("%." .. tostring(decimals) .. "f", value)
+end
+
+function Library:CreateWindow(configuration)
+    configuration = configuration or {}
+
+    local player = Players.LocalPlayer
+    if not player then
+        error("AureliaUI must be created from a LocalScript.")
+    end
+
+    local self = setmetatable({}, Library)
+    self.Title = configuration.Title or "Aurelia"
+    self.ToggleKey = configuration.ToggleKey or Enum.KeyCode.RightControl
+    self.Accent = configuration.Accent or Theme.Accent
+    self.Searchables = {}
+    self.Connections = {}
+    local function KeepConnection(connection)
+        table.insert(self.Connections, connection)
+        return connection
+    end
+    self.Tabs = {}
+    self.ActiveTab = nil
+    self.Destroyed = false
+    self.SettingsOpen = false
+    self.SearchOpen = false
+    self.CaptureKey = false
+    self.GlassOpacity = configuration.GlassOpacity or 0.16
+
+    local palette = table.clone(Theme)
+    palette.Accent = self.Accent
+    self.Theme = palette
+
+    local gui = New("ScreenGui", {
+        Name = configuration.Name or "AureliaIOS",
+        IgnoreGuiInset = true,
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        DisplayOrder = configuration.DisplayOrder or 70,
+    }, player:WaitForChild("PlayerGui"))
+    self.ScreenGui = gui
+
+    local root = New("Frame", {
+        Name = "Window",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(790, 500),
+        BackgroundColor3 = palette.Background,
+        BackgroundTransparency = self.GlassOpacity,
+        BorderSizePixel = 0,
+        ClipsDescendants = false,
+    }, gui)
+    self.Root = root
+    Corner(root, 27)
+    Stroke(root, palette.Accent, 0.58, 1.25)
+
+    local outerGlow = New("Frame", {
+        Name = "OuterGlow",
+        BackgroundColor3 = palette.Accent,
+        BackgroundTransparency = 0.91,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(-5, -5),
+        Size = UDim2.new(1, 10, 1, 10),
+        ZIndex = 0,
+    }, root)
+    Corner(outerGlow, 31)
+
+    local sheen = New("Frame", {
+        Name = "GlassSheen",
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.965,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0, 125),
+        ZIndex = 1,
+    }, root)
+    Corner(sheen, 27)
+    New("UIGradient", {
+        Rotation = 90,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.15),
+            NumberSequenceKeypoint.new(0.55, 0.78),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+    }, sheen)
+
+    local sidebar = New("Frame", {
+        Name = "Sidebar",
+        BackgroundColor3 = palette.Surface,
+        BackgroundTransparency = 0.28,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(9, 9),
+        Size = UDim2.new(0, 190, 1, -18),
+        ZIndex = 2,
+    }, root)
+    Corner(sidebar, 21)
+    Stroke(sidebar, Color3.fromRGB(255, 255, 255), 0.93, 1)
+    self.Sidebar = sidebar
+
+    local sidebarHeader = New("Frame", {
+        Name = "SidebarHeader",
+        Active = true,
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(13, 9),
+        Size = UDim2.new(1, -26, 0, 43),
+        ZIndex = 3,
+    }, sidebar)
+
+    local appIcon = New("Frame", {
+        BackgroundColor3 = palette.Accent,
+        BackgroundTransparency = 0.12,
+        ZIndex = 4,
+        Size = UDim2.fromOffset(29, 29),
+        Position = UDim2.fromOffset(0, 6),
+        BorderSizePixel = 0,
+    }, sidebarHeader)
+    Corner(appIcon, 10)
+    Text(appIcon, configuration.Icon or "A", 15, Color3.new(1, 1, 1), Enum.Font.GothamBold, {
+        Size = UDim2.fromScale(1, 1),
+        TextXAlignment = Enum.TextXAlignment.Center,
+    })
+
+    Text(sidebarHeader, self.Title, 15, palette.Text, Enum.Font.GothamSemibold, {
+        Position = UDim2.fromOffset(39, 0),
+        Size = UDim2.new(1, -68, 1, 0),
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+
+    local collapseButton = Button(sidebarHeader, "◫", UDim2.fromOffset(27, 27), {
+        Position = UDim2.new(1, -27, 0, 7),
+        BackgroundColor3 = palette.SurfaceSoft,
+        BackgroundTransparency = 0.35,
+        TextSize = 15,
+        TextColor3 = palette.Muted,
+    })
+    collapseButton.Activated:Connect(function()
+        self:SetSidebarCollapsed(not self.SidebarCollapsed)
+    end)
+
+    local navHeader = New("Frame", {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(13, 59),
+        Size = UDim2.new(1, -26, 0, 30),
+        ZIndex = 3,
+    }, sidebar)
+    Text(navHeader, "TABS", 10, palette.Muted, Enum.Font.GothamBold, {
+        Size = UDim2.new(1, -34, 1, 0),
+        TextXAlignment = Enum.TextXAlignment.Left,
+    })
+    local addTabButton = Button(navHeader, "+", UDim2.fromOffset(25, 25), {
+        Position = UDim2.new(1, -25, 0, 2),
+        BackgroundColor3 = palette.SurfaceSoft,
+        BackgroundTransparency = 0.28,
+        TextColor3 = palette.Text,
+        TextSize = 18,
+    })
+    self.AddTabButton = addTabButton
+
+    local tabList = New("ScrollingFrame", {
+        Name = "TabList",
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Position = UDim2.fromOffset(9, 94),
+        Size = UDim2.new(1, -18, 1, -105),
+        ScrollBarThickness = 2,
+        ScrollBarImageColor3 = palette.Accent,
+        CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ZIndex = 3,
+    }, sidebar)
+    Padding(tabList, 4, 3, 4, 5)
+    List(tabList, 6)
+    self.TabList = tabList
+
+    local main = New("Frame", {
+        Name = "Main",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(208, 9),
+        Size = UDim2.new(1, -217, 1, -18),
+        ZIndex = 2,
+    }, root)
+    self.Main = main
+
+    local mainHeader = New("Frame", {
+        Active = true,
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(16, 6),
+        Size = UDim2.new(1, -73, 0, 52),
+        ZIndex = 4,
+    }, main)
+    self.MainHeader = mainHeader
+    local activeTitle = Text(mainHeader, "Home", 17, palette.Text, Enum.Font.GothamSemibold, {
+        Size = UDim2.new(1, 0, 0, 24),
+        Position = UDim2.fromOffset(0, 1),
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    local activeSubtitle = Text(mainHeader, "Your workspace", 11, palette.Muted, Enum.Font.Gotham, {
+        Size = UDim2.new(1, 0, 0, 18),
+        Position = UDim2.fromOffset(0, 27),
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    })
+    self.ActiveTitle = activeTitle
+    self.ActiveSubtitle = activeSubtitle
+
+    local searchBox = New("TextBox", {
+        Name = "SearchBox",
+        ClearTextOnFocus = false,
+        PlaceholderText = "Search this tab...",
+        PlaceholderColor3 = palette.Muted,
+        Text = "",
+        TextColor3 = palette.Text,
+        TextSize = 12,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundColor3 = palette.SurfaceSoft,
+        BackgroundTransparency = 0.18,
+        BorderSizePixel = 0,
+        Position = UDim2.new(0, 0, 0, 54),
+        Size = UDim2.new(1, -5, 0, 34),
+        Visible = false,
+        ZIndex = 8,
+    }, main)
+    Corner(searchBox, 11)
+    Stroke(searchBox, palette.Border, 0.91, 1)
+    Padding(searchBox, 12, 0, 10, 0)
+    self.SearchBox = searchBox
+
+    local contentSlot = New("Frame", {
+        Name = "FeatureHolder",
+        BackgroundTransparency = 1,
+        Position = UDim2.fromOffset(11, 67),
+        Size = UDim2.new(1, -67, 1, -82),
+        ClipsDescendants = true,
+        ZIndex = 3,
+    }, main)
+    self.ContentSlot = contentSlot
+
+    local dock = New("Frame", {
+        Name = "ToolDock",
+        BackgroundColor3 = palette.Surface,
+        BackgroundTransparency = 0.16,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -1, 0, 80),
+        Size = UDim2.fromOffset(45, 103),
+        ZIndex = 15,
+    }, main)
+    Corner(dock, 19)
+    Stroke(dock, palette.Border, 0.84, 1)
+    Padding(dock, 5, 6, 5, 6)
+    List(dock, 5)
+    self.Dock = dock
+
+    local searchButton = Button(dock, "⌕", UDim2.new(1, 0, 0, 40), {
+        BackgroundColor3 = palette.Accent,
+        BackgroundTransparency = 0.12,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 23,
+    })
+    local settingsButton = Button(dock, "⚙", UDim2.new(1, 0, 0, 40), {
+        BackgroundColor3 = palette.SurfaceSoft,
+        BackgroundTransparency = 0.2,
+        TextColor3 = palette.Muted,
+        TextSize = 17,
+    })
+    self.SearchButton = searchButton
+    self.SettingsButton = settingsButton
+
+    local closeButton = Button(main, "×", UDim2.fromOffset(43, 43), {
+        AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -1, 1, -1),
+        BackgroundColor3 = palette.Accent,
+        BackgroundTransparency = 0.12,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 24,
+        Font = Enum.Font.GothamMedium,
+        ZIndex = 15,
+    })
+    Stroke(closeButton, Color3.fromRGB(255, 255, 255), 0.82, 1)
+    self.CloseButton = closeButton
+
+    local settingsPopup = New("Frame", {
+        Name = "SettingsPopup",
+        BackgroundColor3 = palette.Surface,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -53, 0, 78),
+        Size = UDim2.fromOffset(218, 188),
+        Visible = false,
+        ZIndex = 25,
+    }, main)
+    Corner(settingsPopup, 18)
+    Stroke(settingsPopup, palette.Border, 0.82, 1)
+    Padding(settingsPopup, 13, 11, 13, 11)
+    List(settingsPopup, 8)
+    self.SettingsPopup = settingsPopup
+
+    Text(settingsPopup, "SETTINGS", 10, palette.Muted, Enum.Font.GothamBold, {
+        Size = UDim2.new(1, 0, 0, 17),
+        LayoutOrder = 1,
+    })
+    Text(settingsPopup, "Liquid glass", 13, palette.Text, Enum.Font.GothamSemibold, {
+        Size = UDim2.new(1, 0, 0, 18),
+        LayoutOrder = 2,
+    })
+    local opacityButton = Button(settingsPopup, "Sharper glass     Off", UDim2.new(1, 0, 0, 34), {
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundColor3 = palette.SurfaceSoft,
+        BackgroundTransparency = 0.12,
+        LayoutOrder = 3,
+    })
+    Padding(opacityButton, 10, 0, 8, 0)
+    local keyButton = Button(settingsPopup, "Toggle key      " .. self.ToggleKey.Name, UDim2.new(1, 0, 0, 34), {
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundColor3 = palette.SurfaceSoft,
+        BackgroundTransparency = 0.12,
+        LayoutOrder = 4,
+    })
+    Padding(keyButton, 10, 0, 8, 0)
+    local settingsHint = Text(settingsPopup, "Press a key after selecting the toggle setting.", 9, palette.Muted, Enum.Font.Gotham, {
+        Size = UDim2.new(1, 0, 0, 22),
+        TextWrapped = true,
+        LayoutOrder = 5,
+    })
+    self.OpacityButton = opacityButton
+    self.KeyButton = keyButton
+    self.SettingsHint = settingsHint
+
+    local dragging = false
+    local dragStart = nil
+    local startPosition = nil
+    local dragInput = nil
+
+    local function updateDrag(input)
+        if not dragging or not dragStart or not startPosition then
+            return
+        end
+        local delta = input.Position - dragStart
+        root.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+
+    mainHeader.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPosition = root.Position
+            dragInput = input
+        end
+    end)
+    sidebarHeader.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPosition = root.Position
+            dragInput = input
+        end
+    end)
+    KeepConnection(UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            updateDrag(input)
+        end
+    end))
+    KeepConnection(UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+            dragInput = nil
+        end
+    end))
+
+    function self:SetVisible(visible)
+        if self.Destroyed then
+            return
+        end
+        gui.Enabled = visible == true
+    end
+
+    function self:Toggle()
+        self:SetVisible(not gui.Enabled)
+    end
+
+    function self:SetSidebarCollapsed(collapsed)
+        if self.Destroyed then
+            return
+        end
+        self.SidebarCollapsed = collapsed == true
+        local width = self.SidebarCollapsed and 62 or self.CurrentSidebarWidth or 190
+        Tween(sidebar, 0.2, { Size = UDim2.new(0, width, 1, -18) })
+        Tween(main, 0.2, {
+            Position = UDim2.fromOffset(width + 18, 9),
+            Size = UDim2.new(1, -(width + 27), 1, -18),
+        })
+        navHeader.Visible = not self.SidebarCollapsed
+        tabList.Visible = not self.SidebarCollapsed
+        for _, tab in ipairs(self.Tabs) do
+            if tab.Button then
+                tab.Button.Text = self.SidebarCollapsed and tab.IconText or tab.Name
+                if tab.IconLabel then
+                    tab.IconLabel.Visible = not self.SidebarCollapsed
+                end
+            end
+        end
+    end
+
+    function self:OpenSearch(open)
+        self.SearchOpen = open == nil and not self.SearchOpen or open == true
+        searchBox.Visible = self.SearchOpen
+        if self.SearchOpen then
+            mainHeader.Position = UDim2.fromOffset(16, 0)
+            contentSlot.Position = UDim2.fromOffset(11, 96)
+            contentSlot.Size = UDim2.new(1, -67, 1, -111)
+            searchBox:CaptureFocus()
+        else
+            searchBox.Text = ""
+            mainHeader.Position = UDim2.fromOffset(16, 6)
+            contentSlot.Position = UDim2.fromOffset(11, 67)
+            contentSlot.Size = UDim2.new(1, -67, 1, -82)
+            self:UpdateSearch("")
+        end
+    end
+
+    function self:UpdateSearch(query)
+        query = string.lower(tostring(query or ""))
+        for _, tab in ipairs(self.Tabs) do
+            for _, section in ipairs(tab.Sections) do
+                local anyVisible = false
+                for _, rowData in ipairs(section.Rows) do
+                    local show = tab == self.ActiveTab and (query == "" or string.find(rowData.SearchText, query, 1, true) ~= nil)
+                    rowData.Row.Visible = show
+                    anyVisible = anyVisible or show
+                end
+                section.Frame.Visible = tab == self.ActiveTab and (query == "" or anyVisible)
+            end
+        end
+    end
+
+    function self:SelectTab(tab)
+        if not tab or tab.Window ~= self then
+            return
+        end
+        self.ActiveTab = tab
+        activeTitle.Text = tab.Name
+        activeSubtitle.Text = tab.Description or "Your workspace"
+        for _, item in ipairs(self.Tabs) do
+            local active = item == tab
+            item.Page.Visible = active
+            item.Button.BackgroundColor3 = active and palette.AccentSoft or palette.SurfaceSoft
+            item.Button.BackgroundTransparency = active and 0.55 or 0.76
+            item.Button.TextColor3 = active and palette.Text or palette.Muted
+            if item.IconLabel then
+                item.IconLabel.TextColor3 = active and palette.Text or palette.Muted
+            end
+        end
+        self:UpdateSearch(searchBox.Text)
+    end
+
+    function self:CreateTab(tabConfiguration)
+        tabConfiguration = tabConfiguration or {}
+        local tabName = tabConfiguration.Name or ("Tab " .. tostring(#self.Tabs + 1))
+        local tab = {
+            Window = self,
+            Name = tabName,
+            Description = tabConfiguration.Description,
+            Icon = tabConfiguration.Icon or "•",
+            IconText = tabConfiguration.Icon or "•",
+            Sections = {},
+        }
+
+        local tabButton = Button(tabList, "", UDim2.new(1, 0, 0, 36), {
+            LayoutOrder = #self.Tabs + 1,
+            BackgroundColor3 = palette.SurfaceSoft,
+            BackgroundTransparency = 0.76,
+            Text = tabName,
+            TextSize = 12,
+            TextColor3 = palette.Muted,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        })
+        Padding(tabButton, 34, 0, 8, 0)
+        tab.Button = tabButton
+        if type(tab.Icon) == "string" and string.match(tab.Icon, "^rbxassetid://%d+$") then
+            local iconImage = New("ImageLabel", {
+                BackgroundTransparency = 1,
+                Image = tab.Icon,
+                ImageColor3 = palette.Muted,
+                ZIndex = 5,
+                Position = UDim2.fromOffset(10, 9),
+                Size = UDim2.fromOffset(18, 18),
+            }, tabButton)
+            tab.IconLabel = iconImage
+        else
+            local iconText = Text(tabButton, tab.Icon, 14, palette.Muted, Enum.Font.GothamMedium, {
+                Position = UDim2.fromOffset(9, 0),
+                Size = UDim2.fromOffset(18, 36),
+                TextXAlignment = Enum.TextXAlignment.Center,
+            })
+            tab.IconLabel = iconText
+        end
+
+        local page = New("ScrollingFrame", {
+            Name = "Page_" .. tostring(#self.Tabs + 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            ScrollBarThickness = 2,
+            ScrollBarImageColor3 = palette.Accent,
+            CanvasSize = UDim2.new(),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            Visible = false,
+            ZIndex = 4,
+        }, contentSlot)
+        Padding(page, 4, 4, 10, 14)
+        local pageLayout = List(page, 12)
+        pageLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+        tab.Page = page
+
+        tabButton.Activated:Connect(function()
+            self:SelectTab(tab)
+        end)
+
+        function tab:CreateSection(sectionName)
+            local section = {
+                Tab = self,
+                Window = self.Window,
+                Name = sectionName or "Section",
+                Rows = {},
+            }
+            local sectionFrame = New("Frame", {
+                Name = "Section_" .. tostring(sectionName or "Section"),
+                LayoutOrder = #self.Sections + 1,
+                BackgroundColor3 = palette.Surface,
+                BackgroundTransparency = 0.42,
+                BorderSizePixel = 0,
+                Size = UDim2.new(1, 0, 0, 44),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                ClipsDescendants = false,
+                ZIndex = 4,
+            }, page)
+            Corner(sectionFrame, 16)
+            Stroke(sectionFrame, palette.Border, 0.94, 1)
+            Padding(sectionFrame, 12, 9, 12, 11)
+            local sectionLayout = List(sectionFrame, 7)
+            sectionLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+            section.Frame = sectionFrame
+
+            Text(sectionFrame, section.Name, 11, palette.Muted, Enum.Font.GothamSemibold, {
+                Size = UDim2.new(1, 0, 0, 18),
+                LayoutOrder = 1,
+            })
+
+            local function RegisterRow(row, searchText)
+                row.LayoutOrder = #section.Rows + 2
+                table.insert(section.Rows, {
+                    Row = row,
+                    SearchText = string.lower(tostring(searchText or section.Name)),
+                })
+                if self.Window.ActiveTab ~= self then
+                    row.Visible = false
+                end
+                return row
+            end
+
+            function section:AddLabel(labelText)
+                local row = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 29),
+                    ZIndex = 5,
+                }, sectionFrame)
+                Text(row, labelText, 12, palette.Text, Enum.Font.Gotham, {
+                    Size = UDim2.fromScale(1, 1),
+                    TextWrapped = true,
+                })
+                RegisterRow(row, labelText)
+                return row
+            end
+
+            function section:AddParagraph(options)
+                options = type(options) == "table" and options or { Content = tostring(options) }
+                local row = New("Frame", {
+                    BackgroundColor3 = palette.SurfaceSoft,
+                    BackgroundTransparency = 0.5,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, 0, 0, 58),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    ZIndex = 5,
+                }, sectionFrame)
+                Corner(row, 12)
+                Padding(row, 10, 8, 10, 8)
+                local rowLayout = List(row, 3)
+                Text(row, options.Title or "", 12, palette.Text, Enum.Font.GothamSemibold, {
+                    Size = UDim2.new(1, 0, 0, 18),
+                    LayoutOrder = 1,
+                })
+                Text(row, options.Content or options.Description or "", 11, palette.Muted, Enum.Font.Gotham, {
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    TextWrapped = true,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    LayoutOrder = 2,
+                })
+                RegisterRow(row, (options.Title or "") .. " " .. (options.Content or options.Description or ""))
+                return row
+            end
+
+            function section:AddButton(options)
+                options = type(options) == "table" and options or { Name = tostring(options) }
+                local row = Button(sectionFrame, options.Name or "Button", UDim2.new(1, 0, 0, 39), {
+                    BackgroundColor3 = palette.SurfaceSoft,
+                    BackgroundTransparency = 0.23,
+                    TextSize = 12,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    ZIndex = 6,
+                })
+                Padding(row, 12, 0, 10, 0)
+                local arrow = Text(row, "›", 19, palette.Muted, Enum.Font.Gotham, {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -10, 0.5, 0),
+                    Size = UDim2.fromOffset(16, 24),
+                    TextXAlignment = Enum.TextXAlignment.Center,
+                })
+                row.Activated:Connect(function()
+                    SafeCallback(options.Callback)
+                end)
+                row.MouseEnter:Connect(function()
+                    Tween(row, 0.12, { BackgroundTransparency = 0.05 })
+                end)
+                row.MouseLeave:Connect(function()
+                    Tween(row, 0.12, { BackgroundTransparency = 0.23 })
+                end)
+                RegisterRow(row, options.Name)
+                return row
+            end
+
+            function section:AddToggle(options)
+                options = options or {}
+                local state = options.Default == true
+                local row = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 37),
+                    ZIndex = 5,
+                }, sectionFrame)
+                Text(row, options.Name or "Toggle", 12, palette.Text, Enum.Font.Gotham, {
+                    Size = UDim2.new(1, -66, 1, 0),
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                })
+                local track = New("Frame", {
+                    BackgroundColor3 = state and palette.Accent or palette.SurfaceHover,
+                    BackgroundTransparency = state and 0.05 or 0.12,
+                    BorderSizePixel = 0,
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -2, 0.5, 0),
+                    Size = UDim2.fromOffset(43, 24),
+                    ZIndex = 6,
+                }, row)
+                Corner(track, 20)
+                local thumb = New("Frame", {
+                    BackgroundColor3 = Color3.fromRGB(250, 249, 255),
+                    BorderSizePixel = 0,
+                    Position = state and UDim2.new(1, -21, 0, 3) or UDim2.fromOffset(3, 3),
+                    Size = UDim2.fromOffset(18, 18),
+                    ZIndex = 7,
+                }, track)
+                Corner(thumb, 12)
+                local click = New("TextButton", {
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    Size = UDim2.fromScale(1, 1),
+                    ZIndex = 8,
+                }, row)
+                local function setState(value, fire)
+                    state = value == true
+                    Tween(track, 0.15, {
+                        BackgroundColor3 = state and palette.Accent or palette.SurfaceHover,
+                        BackgroundTransparency = state and 0.05 or 0.12,
+                    })
+                    Tween(thumb, 0.15, {
+                        Position = state and UDim2.new(1, -21, 0, 3) or UDim2.fromOffset(3, 3),
+                    })
+                    if fire then
+                        SafeCallback(options.Callback, state)
+                    end
+                end
+                click.Activated:Connect(function()
+                    setState(not state, true)
+                end)
+                RegisterRow(row, options.Name)
+                return {
+                    Row = row,
+                    Get = function() return state end,
+                    Set = function(_, value) setState(value, true) end,
+                }
+            end
+
+            function section:AddInput(options)
+                options = options or {}
+                local row = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 63),
+                    ZIndex = 5,
+                }, sectionFrame)
+                Text(row, options.Name or "Input", 11, palette.Text, Enum.Font.GothamMedium, {
+                    Size = UDim2.new(1, 0, 0, 19),
+                    Position = UDim2.fromOffset(0, 0),
+                })
+                local input = New("TextBox", {
+                    BackgroundColor3 = palette.SurfaceSoft,
+                    BackgroundTransparency = 0.15,
+                    BorderSizePixel = 0,
+                    ClearTextOnFocus = false,
+                    PlaceholderText = options.Placeholder or "Enter text...",
+                    PlaceholderColor3 = palette.Muted,
+                    Text = options.Default or "",
+                    TextColor3 = palette.Text,
+                    TextSize = 11,
+                    Font = Enum.Font.Gotham,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Position = UDim2.fromOffset(0, 24),
+                    Size = UDim2.new(1, 0, 0, 35),
+                    ZIndex = 6,
+                }, row)
+                Corner(input, 10)
+                Padding(input, 10, 0, 8, 0)
+                Stroke(input, palette.Border, 0.95, 1)
+                input.FocusLost:Connect(function(enterPressed)
+                    SafeCallback(options.Callback, input.Text, enterPressed)
+                end)
+                RegisterRow(row, (options.Name or "") .. " " .. (options.Placeholder or ""))
+                return input
+            end
+
+            function section:AddSlider(options)
+                options = options or {}
+                local minimum = tonumber(options.Min) or 0
+                local maximum = tonumber(options.Max) or 100
+                if maximum <= minimum then
+                    maximum = minimum + 1
+                end
+                local decimals = options.Decimals or 0
+                local value = math.clamp(tonumber(options.Default) or minimum, minimum, maximum)
+                local row = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 61),
+                    ZIndex = 5,
+                }, sectionFrame)
+                Text(row, options.Name or "Slider", 11, palette.Text, Enum.Font.GothamMedium, {
+                    Size = UDim2.new(1, -72, 0, 20),
+                })
+                local valueLabel = Text(row, FormatNumber(value, decimals), 11, palette.Accent, Enum.Font.GothamSemibold, {
+                    AnchorPoint = Vector2.new(1, 0),
+                    Position = UDim2.new(1, 0, 0, 0),
+                    Size = UDim2.fromOffset(68, 20),
+                    TextXAlignment = Enum.TextXAlignment.Right,
+                })
+                local bar = New("Frame", {
+                    BackgroundColor3 = palette.SurfaceHover,
+                    BorderSizePixel = 0,
+                    Position = UDim2.fromOffset(0, 34),
+                    Size = UDim2.new(1, 0, 0, 7),
+                    ZIndex = 6,
+                }, row)
+                Corner(bar, 8)
+                local fill = New("Frame", {
+                    BackgroundColor3 = palette.Accent,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new((value - minimum) / (maximum - minimum), 0, 1, 0),
+                    ZIndex = 7,
+                }, bar)
+                Corner(fill, 8)
+                local knob = New("Frame", {
+                    BackgroundColor3 = Color3.fromRGB(250, 249, 255),
+                    BorderSizePixel = 0,
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new((value - minimum) / (maximum - minimum), 0, 0.5, 0),
+                    Size = UDim2.fromOffset(14, 14),
+                    ZIndex = 8,
+                }, bar)
+                Corner(knob, 10)
+                local hitbox = New("TextButton", {
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    Position = UDim2.fromOffset(0, 25),
+                    Size = UDim2.new(1, 0, 0, 25),
+                    ZIndex = 9,
+                }, row)
+                local sliding = false
+                local function setFromX(x, fire)
+                    local width = math.max(bar.AbsoluteSize.X, 1)
+                    local alpha = math.clamp((x - bar.AbsolutePosition.X) / width, 0, 1)
+                    value = minimum + (maximum - minimum) * alpha
+                    local multiplier = 10 ^ math.clamp(tonumber(decimals) or 0, 0, 4)
+                    value = math.floor(value * multiplier + 0.5) / multiplier
+                    local percent = (value - minimum) / (maximum - minimum)
+                    fill.Size = UDim2.new(percent, 0, 1, 0)
+                    knob.Position = UDim2.new(percent, 0, 0.5, 0)
+                    valueLabel.Text = FormatNumber(value, decimals)
+                    if fire then
+                        SafeCallback(options.Callback, value)
+                    end
+                end
+                hitbox.InputBegan:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        sliding = true
+                        setFromX(input.Position.X, true)
+                    end
+                end)
+                KeepConnection(UserInputService.InputChanged:Connect(function(input)
+                    if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                        setFromX(input.Position.X, true)
+                    end
+                end))
+                KeepConnection(UserInputService.InputEnded:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        sliding = false
+                    end
+                end))
+                RegisterRow(row, options.Name)
+                return {
+                    Row = row,
+                    Get = function() return value end,
+                    Set = function(_, newValue)
+                        value = math.clamp(tonumber(newValue) or minimum, minimum, maximum)
+                        local percent = (value - minimum) / (maximum - minimum)
+                        fill.Size = UDim2.new(percent, 0, 1, 0)
+                        knob.Position = UDim2.new(percent, 0, 0.5, 0)
+                        valueLabel.Text = FormatNumber(value, decimals)
+                        SafeCallback(options.Callback, value)
+                    end,
+                }
+            end
+
+            function section:AddDropdown(options)
+                options = options or {}
+                local values = options.Values or {}
+                local selected = options.Default
+                if selected == nil then
+                    selected = values[1]
+                end
+                local row = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 62),
+                    ZIndex = 5,
+                }, sectionFrame)
+                Text(row, options.Name or "Dropdown", 11, palette.Text, Enum.Font.GothamMedium, {
+                    Size = UDim2.new(1, 0, 0, 19),
+                })
+                local choice = Button(row, tostring(selected or "Choose an option") .. "   ˅", UDim2.new(1, 0, 0, 35), {
+                    Position = UDim2.fromOffset(0, 24),
+                    BackgroundColor3 = palette.SurfaceSoft,
+                    BackgroundTransparency = 0.16,
+                    TextSize = 11,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    ZIndex = 8,
+                })
+                Padding(choice, 10, 0, 8, 0)
+                local optionPopup = New("ScrollingFrame", {
+                    BackgroundColor3 = palette.Surface,
+                    BackgroundTransparency = 0.02,
+                    BorderSizePixel = 0,
+                    Position = UDim2.new(0, 0, 0, 61),
+                    Size = UDim2.new(1, 0, 0, math.min(#values * 31 + 8, 128)),
+                    CanvasSize = UDim2.new(0, 0, 0, #values * 31 + 8),
+                    ScrollBarThickness = 2,
+                    ScrollBarImageColor3 = palette.Accent,
+                    Visible = false,
+                    ZIndex = 20,
+                }, row)
+                Corner(optionPopup, 11)
+                Stroke(optionPopup, palette.Border, 0.84, 1)
+                Padding(optionPopup, 5, 4, 5, 4)
+                List(optionPopup, 3)
+                choice.Activated:Connect(function()
+                    optionPopup.Visible = not optionPopup.Visible
+                end)
+                for index, item in ipairs(values) do
+                    local optionButton = Button(optionPopup, tostring(item), UDim2.new(1, 0, 0, 28), {
+                        BackgroundColor3 = palette.SurfaceSoft,
+                        BackgroundTransparency = 0.42,
+                        TextSize = 11,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        LayoutOrder = index,
+                        ZIndex = 21,
+                    })
+                    Padding(optionButton, 8, 0, 6, 0)
+                    optionButton.Activated:Connect(function()
+                        selected = item
+                        choice.Text = tostring(item) .. "   ˅"
+                        optionPopup.Visible = false
+                        SafeCallback(options.Callback, selected)
+                    end)
+                end
+                RegisterRow(row, (options.Name or "") .. " " .. table.concat(values, " "))
+                return {
+                    Row = row,
+                    Get = function() return selected end,
+                    Set = function(_, item)
+                        selected = item
+                        choice.Text = tostring(item) .. "   ˅"
+                        SafeCallback(options.Callback, selected)
+                    end,
+                }
+            end
+
+            function section:AddKeybind(options)
+                options = options or {}
+                local key = options.Default or Enum.KeyCode.E
+                local row = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 37),
+                    ZIndex = 5,
+                }, sectionFrame)
+                Text(row, options.Name or "Keybind", 12, palette.Text, Enum.Font.Gotham, {
+                    Size = UDim2.new(1, -105, 1, 0),
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                })
+                local keyButton = Button(row, key.Name, UDim2.fromOffset(92, 29), {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, 0, 0.5, 0),
+                    BackgroundColor3 = palette.SurfaceSoft,
+                    BackgroundTransparency = 0.12,
+                    TextSize = 10,
+                    TextColor3 = palette.Accent,
+                })
+                local listening = false
+                keyButton.Activated:Connect(function()
+                    listening = true
+                    keyButton.Text = "Press key..."
+                end)
+                local connection
+                connection = KeepConnection(UserInputService.InputBegan:Connect(function(input, processed)
+                    if not listening or processed then
+                        return
+                    end
+                    if input.UserInputType == Enum.UserInputType.Keyboard then
+                        key = input.KeyCode
+                        listening = false
+                        keyButton.Text = key.Name
+                        SafeCallback(options.Callback, key)
+                    end
+                end))
+                RegisterRow(row, options.Name)
+                return {
+                    Row = row,
+                    Get = function() return key end,
+                    Set = function(_, newKey)
+                        if typeof(newKey) == "EnumItem" and newKey.EnumType == Enum.KeyCode then
+                            key = newKey
+                            keyButton.Text = key.Name
+                            SafeCallback(options.Callback, key)
+                        end
+                    end,
+                    Destroy = function()
+                        if connection then connection:Disconnect() end
+                    end,
+                }
+            end
+
+            function section:AddDivider()
+                local row = New("Frame", {
+                    BackgroundColor3 = palette.Border,
+                    BackgroundTransparency = 0.91,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, 0, 0, 1),
+                    ZIndex = 5,
+                }, sectionFrame)
+                RegisterRow(row, "divider")
+                return row
+            end
+
+            table.insert(self.Sections, section)
+            return section
+        end
+
+        function tab:AddSection(sectionName)
+            return self:CreateSection(sectionName)
+        end
+
+        function tab:AddButton(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddButton(options)
+        end
+        function tab:AddToggle(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddToggle(options)
+        end
+        function tab:AddLabel(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddLabel(options)
+        end
+        function tab:AddParagraph(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddParagraph(options)
+        end
+        function tab:AddInput(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddInput(options)
+        end
+        function tab:AddSlider(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddSlider(options)
+        end
+        function tab:AddDropdown(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddDropdown(options)
+        end
+        function tab:AddKeybind(options)
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddKeybind(options)
+        end
+        function tab:AddDivider()
+            self.DefaultSection = self.DefaultSection or self:CreateSection("General")
+            return self.DefaultSection:AddDivider()
+        end
+
+        table.insert(self.Tabs, tab)
+        if self.ActiveTab == nil then
+            self:SelectTab(tab)
+        end
+        return tab
+    end
+
+    function self:Notify(options)
+        options = options or {}
+        local notification = New("Frame", {
+            BackgroundColor3 = palette.Surface,
+            BackgroundTransparency = 0.08,
+            BorderSizePixel = 0,
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, -90),
+            Size = UDim2.fromOffset(270, 70),
+            ZIndex = 50,
+        }, gui)
+        Corner(notification, 16)
+        Stroke(notification, palette.Accent, 0.62, 1)
+        Text(notification, options.Title or "Aurelia", 12, palette.Text, Enum.Font.GothamSemibold, {
+            Position = UDim2.fromOffset(13, 9),
+            Size = UDim2.new(1, -26, 0, 19),
+            ZIndex = 51,
+        })
+        Text(notification, options.Content or "", 10, palette.Muted, Enum.Font.Gotham, {
+            Position = UDim2.fromOffset(13, 30),
+            Size = UDim2.new(1, -26, 0, 28),
+            TextWrapped = true,
+            ZIndex = 51,
+        })
+        Tween(notification, 0.28, { Position = UDim2.new(0.5, 0, 0, 18) })
+        task.delay(tonumber(options.Duration) or 3, function()
+            if notification and notification.Parent then
+                Tween(notification, 0.2, { Position = UDim2.new(0.5, 0, 0, -90) })
+                task.delay(0.22, function()
+                    if notification then notification:Destroy() end
+                end)
+            end
+        end)
+    end
+
+    function self:Destroy()
+        if self.Destroyed then
+            return
+        end
+        self.Destroyed = true
+        for _, connection in ipairs(self.Connections) do
+            pcall(function() connection:Disconnect() end)
+        end
+        gui:Destroy()
+    end
+
+    addTabButton.Activated:Connect(function()
+        local newTab = self:CreateTab({ Name = "New tab " .. tostring(#self.Tabs + 1), Icon = "+" })
+        self:SelectTab(newTab)
+    end)
+    searchButton.Activated:Connect(function()
+        self:OpenSearch()
+    end)
+    searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        self:UpdateSearch(searchBox.Text)
+    end)
+    settingsButton.Activated:Connect(function()
+        self.SettingsOpen = not self.SettingsOpen
+        settingsPopup.Visible = self.SettingsOpen
+    end)
+    closeButton.Activated:Connect(function()
+        self:SetVisible(false)
+    end)
+    opacityButton.Activated:Connect(function()
+        local sharper = root.BackgroundTransparency > 0.1
+        root.BackgroundTransparency = sharper and 0.07 or 0.16
+        opacityButton.Text = sharper and "Sharper glass     On" or "Sharper glass     Off"
+    end)
+    keyButton.Activated:Connect(function()
+        self.CaptureKey = true
+        keyButton.Text = "Press a key..."
+        settingsHint.Text = "Waiting for a keyboard key."
+    end)
+
+    local inputConnection = KeepConnection(UserInputService.InputBegan:Connect(function(input, processed)
+        if self.Destroyed then
+            return
+        end
+        if self.CaptureKey and input.UserInputType == Enum.UserInputType.Keyboard then
+            self.ToggleKey = input.KeyCode
+            self.CaptureKey = false
+            keyButton.Text = "Toggle key      " .. self.ToggleKey.Name
+            settingsHint.Text = "Toggle key updated."
+            return
+        end
+        if not processed and input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == self.ToggleKey then
+            self:Toggle()
+        end
+    end))
+    self.InputConnection = inputConnection
+
+    local function updateViewport()
+        local camera = Workspace.CurrentCamera
+        if not camera then
+            return
+        end
+        local viewport = camera.ViewportSize
+        local width = math.clamp(viewport.X - 24, 340, 790)
+        local height = math.clamp(viewport.Y - 50, 330, 500)
+        if viewport.X < 560 then
+            width = math.max(320, viewport.X - 16)
+            height = math.max(310, math.min(500, viewport.Y - 32))
+        end
+        root.Size = UDim2.fromOffset(width, height)
+        local sideWidth = viewport.X < 560 and 112 or 190
+        self.CurrentSidebarWidth = sideWidth
+        if not self.SidebarCollapsed then
+            sidebar.Size = UDim2.new(0, sideWidth, 1, -18)
+            main.Position = UDim2.fromOffset(sideWidth + 18, 9)
+            main.Size = UDim2.new(1, -(sideWidth + 27), 1, -18)
+        else
+            sidebar.Size = UDim2.new(0, 62, 1, -18)
+            main.Position = UDim2.fromOffset(80, 9)
+            main.Size = UDim2.new(1, -89, 1, -18)
+        end
+        if viewport.X < 560 then
+            collapseButton.Visible = false
+            activeSubtitle.TextSize = 9
+        else
+            collapseButton.Visible = true
+            activeSubtitle.TextSize = 11
+        end
+    end
+
+    local cameraConnection
+    local function bindCamera()
+        if cameraConnection then
+            cameraConnection:Disconnect()
+        end
+        local camera = Workspace.CurrentCamera
+        if camera then
+            cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateViewport)
+        end
+        updateViewport()
+    end
+    KeepConnection(Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera))
+    bindCamera()
+
+    gui.Destroying:Connect(function()
+        if self.InputConnection then self.InputConnection:Disconnect() end
+        if cameraConnection then cameraConnection:Disconnect() end
+    end)
+
+    local defaultTab = self:CreateTab({ Name = "Home", Icon = "⌂", Description = "Your workspace" })
+    self:SelectTab(defaultTab)
+
+    return self
+end
+
+return Library
