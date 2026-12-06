@@ -1,0 +1,73 @@
+local ENV = (getgenv and getgenv()) or _G
+
+ENV.__METHION_BYPASS_STATE = ENV.__METHION_BYPASS_STATE or {}
+local STATE = ENV.__METHION_BYPASS_STATE
+
+if not STATE.NamecallInstalled then
+    local PreviousNamecall
+
+    local Success, Error = pcall(function()
+        PreviousNamecall = hookmetamethod(game, "__namecall", newcclosure(function(Self, ...)
+            if not checkcaller()
+                and typeof(Self) == "Instance"
+                and Self.Name == "Returner"
+                and rawequal((...), "idklolbrah2de")
+            then
+                return "  ___XP DE KEY"
+            end
+
+            return PreviousNamecall(Self, ...)
+        end))
+    end)
+
+    if Success then
+        STATE.NamecallInstalled = true
+    else
+        warn("[Methion Bypass] Returner hook failed:", Error)
+    end
+end
+
+if not STATE.VectorIndexInstalled then
+    local Meta
+    local ReadOnlyDisabled = false
+
+    local Success, Error = pcall(function()
+        Meta = getrawmetatable(Vector3.new())
+        if not Meta then
+            error("Vector3 metatable unavailable")
+        end
+
+        setreadonly(Meta, false)
+        ReadOnlyDisabled = true
+
+        local PreviousIndex = Meta.__index
+
+        Meta.__index = newcclosure(function(Self, Index)
+            if not checkcaller()
+                and (Index == "magnitude" or Index == "Magnitude")
+            then
+                local CallingScript = getcallingscript()
+
+                if CallingScript and CallingScript.Name == "ItemSpawn" then
+                    return 0
+                end
+            end
+
+            return PreviousIndex(Self, Index)
+        end)
+    end)
+
+    if ReadOnlyDisabled then
+        pcall(function()
+            setreadonly(Meta, true)
+        end)
+    end
+
+    if Success then
+        STATE.VectorIndexInstalled = true
+    else
+        warn("[Methion Bypass] Vector3 hook failed:", Error)
+    end
+end
+
+print("[Methion Bypass] Module loaded.")
