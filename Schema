@@ -1,0 +1,508 @@
+{
+  "schema_version": "1.0.0",
+  "game": "Krillion",
+  "description": "Question bank for Krillion. Every question points to one answer_set_id in Answers.json.",
+  "session_defaults": {
+    "prompt_count": 7,
+    "allow_question_repeats": false,
+    "max_answers_per_prompt": 1
+  },
+  "matching_contract": {
+    "answers_file": "Answers.json",
+    "join_field": "answer_set_id",
+    "lookup_path": "Answers.lookup[answer_set_id][normalized_input]",
+    "result_display_field": "canonical"
+  },
+  "questions": [
+    {
+      "id": "q_mental_health_conditions",
+      "prompt": "Name a mental health condition",
+      "category": "Health and psychology",
+      "answer_set_id": "mental_health_conditions",
+      "answer_count": 44,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_chemical_elements",
+      "prompt": "Name a chemical element",
+      "category": "Science",
+      "answer_set_id": "chemical_elements",
+      "answer_count": 118,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_animals",
+      "prompt": "Name an animal",
+      "category": "Animals",
+      "answer_set_id": "animals",
+      "answer_count": 78,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_marine_animals",
+      "prompt": "Name an animal that lives in the ocean",
+      "category": "Ocean life",
+      "answer_set_id": "marine_animals",
+      "answer_count": 64,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_birds",
+      "prompt": "Name a bird",
+      "category": "Animals",
+      "answer_set_id": "birds",
+      "answer_count": 57,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_insects",
+      "prompt": "Name an insect",
+      "category": "Animals",
+      "answer_set_id": "insects",
+      "answer_count": 49,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_fruits",
+      "prompt": "Name a fruit",
+      "category": "Food",
+      "answer_set_id": "fruits",
+      "answer_count": 56,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_vegetables",
+      "prompt": "Name a vegetable",
+      "category": "Food",
+      "answer_set_id": "vegetables",
+      "answer_count": 55,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_global_foods",
+      "prompt": "Name a dish or food",
+      "category": "Food",
+      "answer_set_id": "global_foods",
+      "answer_count": 67,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_filipino_foods",
+      "prompt": "Name a Filipino food",
+      "category": "Food",
+      "answer_set_id": "filipino_foods",
+      "answer_count": 50,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_desserts",
+      "prompt": "Name a dessert",
+      "category": "Food",
+      "answer_set_id": "desserts",
+      "answer_count": 51,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_drinks",
+      "prompt": "Name a non-alcoholic drink",
+      "category": "Food and drink",
+      "answer_set_id": "drinks",
+      "answer_count": 45,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_languages",
+      "prompt": "Name a language",
+      "category": "Language",
+      "answer_set_id": "languages",
+      "answer_count": 98,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_sports",
+      "prompt": "Name a sport",
+      "category": "Sports",
+      "answer_set_id": "sports",
+      "answer_count": 67,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_professions",
+      "prompt": "Name a profession",
+      "category": "People and work",
+      "answer_set_id": "professions",
+      "answer_count": 83,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_musical_instruments",
+      "prompt": "Name a musical instrument",
+      "category": "Music",
+      "answer_set_id": "musical_instruments",
+      "answer_count": 56,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_music_genres",
+      "prompt": "Name a music genre",
+      "category": "Music",
+      "answer_set_id": "music_genres",
+      "answer_count": 59,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_programming_languages",
+      "prompt": "Name a programming language",
+      "category": "Technology",
+      "answer_set_id": "programming_languages",
+      "answer_count": 49,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_computer_components",
+      "prompt": "Name a computer component or peripheral",
+      "category": "Technology",
+      "answer_set_id": "computer_components",
+      "answer_count": 33,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_colors",
+      "prompt": "Name a color",
+      "category": "Everyday knowledge",
+      "answer_set_id": "colors",
+      "answer_count": 58,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_gemstones",
+      "prompt": "Name a gemstone",
+      "category": "Earth science",
+      "answer_set_id": "gemstones",
+      "answer_count": 50,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_minerals",
+      "prompt": "Name a mineral",
+      "category": "Earth science",
+      "answer_set_id": "minerals",
+      "answer_count": 53,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_mythical_creatures",
+      "prompt": "Name a mythical creature",
+      "category": "Mythology",
+      "answer_set_id": "mythical_creatures",
+      "answer_count": 50,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_space_objects",
+      "prompt": "Name an object or structure found in space",
+      "category": "Space",
+      "answer_set_id": "space_objects",
+      "answer_count": 36,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_constellations",
+      "prompt": "Name a constellation",
+      "category": "Space",
+      "answer_set_id": "constellations",
+      "answer_count": 39,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_weather_phenomena",
+      "prompt": "Name a weather phenomenon",
+      "category": "Earth science",
+      "answer_set_id": "weather_phenomena",
+      "answer_count": 40,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_natural_disasters",
+      "prompt": "Name a natural disaster",
+      "category": "Earth science",
+      "answer_set_id": "natural_disasters",
+      "answer_count": 29,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_body_organs",
+      "prompt": "Name an organ in the human body",
+      "category": "Biology",
+      "answer_set_id": "body_organs",
+      "answer_count": 33,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_emotions",
+      "prompt": "Name an emotion",
+      "category": "Psychology",
+      "answer_set_id": "emotions",
+      "answer_count": 42,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_school_subjects",
+      "prompt": "Name a school subject",
+      "category": "Education",
+      "answer_set_id": "school_subjects",
+      "answer_count": 42,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_vehicle_types",
+      "prompt": "Name a type of vehicle",
+      "category": "Transport",
+      "answer_set_id": "vehicle_types",
+      "answer_count": 49,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_plants",
+      "prompt": "Name a plant",
+      "category": "Nature",
+      "answer_set_id": "plants",
+      "answer_count": 56,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_flowers",
+      "prompt": "Name a flower",
+      "category": "Nature",
+      "answer_set_id": "flowers",
+      "answer_count": 49,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_trees",
+      "prompt": "Name a type of tree",
+      "category": "Nature",
+      "answer_set_id": "trees",
+      "answer_count": 45,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_reptiles",
+      "prompt": "Name a reptile",
+      "category": "Animals",
+      "answer_set_id": "reptiles",
+      "answer_count": 28,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_amphibians",
+      "prompt": "Name an amphibian",
+      "category": "Animals",
+      "answer_set_id": "amphibians",
+      "answer_count": 24,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_mammals",
+      "prompt": "Name a mammal",
+      "category": "Animals",
+      "answer_set_id": "mammals",
+      "answer_count": 68,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_household_items",
+      "prompt": "Name an item found in a home",
+      "category": "Everyday knowledge",
+      "answer_set_id": "household_items",
+      "answer_count": 68,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_tools",
+      "prompt": "Name a tool",
+      "category": "Everyday knowledge",
+      "answer_set_id": "tools",
+      "answer_count": 55,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_countries",
+      "prompt": "Name a country",
+      "category": "Geography",
+      "answer_set_id": "countries",
+      "answer_count": 197,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_capital_cities",
+      "prompt": "Name a capital city",
+      "category": "Geography",
+      "answer_set_id": "capital_cities",
+      "answer_count": 195,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_mountains_and_ranges",
+      "prompt": "Name a mountain or mountain range",
+      "category": "Geography",
+      "answer_set_id": "mountains_and_ranges",
+      "answer_count": 51,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_rivers",
+      "prompt": "Name a river",
+      "category": "Geography",
+      "answer_set_id": "rivers",
+      "answer_count": 60,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_islands",
+      "prompt": "Name an island",
+      "category": "Geography",
+      "answer_set_id": "islands",
+      "answer_count": 57,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_board_games",
+      "prompt": "Name a board game",
+      "category": "Games",
+      "answer_set_id": "board_games",
+      "answer_count": 41,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_card_games",
+      "prompt": "Name a card game",
+      "category": "Games",
+      "answer_set_id": "card_games",
+      "answer_count": 31,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_file_formats",
+      "prompt": "Name a digital file format or extension",
+      "category": "Technology",
+      "answer_set_id": "file_formats",
+      "answer_count": 62,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_web_browsers",
+      "prompt": "Name a web browser",
+      "category": "Technology",
+      "answer_set_id": "web_browsers",
+      "answer_count": 18,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    },
+    {
+      "id": "q_ocean_features",
+      "prompt": "Name a feature of the ocean",
+      "category": "Ocean and geography",
+      "answer_set_id": "ocean_features",
+      "answer_count": 37,
+      "max_answers_per_prompt": 1,
+      "enabled": true,
+      "selection_weight": 1
+    }
+  ]
+}
