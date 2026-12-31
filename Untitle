@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "id": "untitled-boxing-game",
+  "name": "Auto Perfect Dodge",
+  "author": "Diablo",
+  "description": "Game-specific combat assistance for Untitled Boxing Game. UI is provided by Harmonia.",
+  "game": {
+    "name": "Untitled Boxing Game",
+    "placeId": 13621938427,
+    "robloxUrl": "https://www.roblox.com/games/13621938427/untitled-boxing-game"
+  },
+  "features": [
+    {
+      "id": "autoPerfectDodge",
+      "name": "Auto Perfect Dodge",
+      "description": "Master switch for the game-specific dodge and counter module.",
+      "default": false,
+      "category": "Main"
+    },
+    {
+      "id": "autoCounterFeint",
+      "name": "Auto Counter Feint",
+      "description": "Counter detected feints.",
+      "default": true,
+      "category": "Combat"
+    },
+    {
+      "id": "autoCounterHeavy",
+      "name": "Auto Counter Heavy",
+      "description": "Counter heavy attacks instead of dodging them.",
+      "default": false,
+      "category": "Combat"
+    },
+    {
+      "id": "autoBlockUltimate",
+      "name": "Auto Block Ultimate",
+      "description": "Block detected ultimate attacks.",
+      "default": true,
+      "category": "Combat"
+    },
+    {
+      "id": "autoDodgeNormal",
+      "name": "Auto Dodge Normal",
+      "description": "Dodge normal and heavy attacks when their dodge path is selected.",
+      "default": true,
+      "category": "Combat"
+    },
+    {
+      "id": "autoCounterDash",
+      "name": "Auto Counter Dash",
+      "description": "Counter eligible forward, neutral, and side dashes.",
+      "default": true,
+      "category": "Combat"
+    },
+    {
+      "id": "autoCounterBullet",
+      "name": "Auto Counter (Bullet)",
+      "description": "Counter dash events and delayed normal/heavy feints.",
+      "default": true,
+      "category": "Combat"
+    },
+    {
+      "id": "smartAdjust",
+      "name": "Smart Adjust",
+      "description": "Adjust dodge delays using the detected startup scale.",
+      "default": false,
+      "category": "Automation"
+    }
+  ],
+  "settings": [
+    {
+      "id": "normalDodgeDelay",
+      "name": "Normal Dodge Delay",
+      "type": "stepper",
+      "default": 0.15,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "suffix": "s"
+    },
+    {
+      "id": "heavyDodgeDelay",
+      "name": "Heavy Dodge Delay",
+      "type": "stepper",
+      "default": 0.3,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "suffix": "s"
+    },
+    {
+      "id": "activationRange",
+      "name": "Activation Range",
+      "type": "stepper",
+      "default": 10,
+      "min": 1,
+      "max": 50,
+      "step": 1,
+      "suffix": " studs"
+    },
+    {
+      "id": "dashKeyDelay",
+      "name": "Dash Key Hold",
+      "type": "stepper",
+      "default": 0.1,
+      "min": 0,
+      "max": 0.5,
+      "step": 0.01,
+      "suffix": "s"
+    },
+    {
+      "id": "blockDuration",
+      "name": "Block Duration",
+      "type": "stepper",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 3,
+      "step": 0.1,
+      "suffix": "s"
+    },
+    {
+      "id": "dashDirection",
+      "name": "Dash Direction",
+      "type": "select",
+      "default": "Neutral",
+      "options": [
+        "Neutral",
+        "Forward (W)",
+        "Backward (S)",
+        "Left (A)",
+        "Right (D)"
+      ]
+    }
+  ],
+  "source": "return function(api)\n    api = type(api) == \"table\" and api or {}\n\n    if game.PlaceId ~= 13621938427 then\n        error(\"This feature package only supports Untitled Boxing Game (13621938427).\")\n    end\n\n    local Players = game:GetService(\"Players\")\n    local player = Players.LocalPlayer\n    if not player then error(\"LocalPlayer is unavailable.\") end\n\n    local Config = {\n        Enabled = false,\n        AutoCounterFeint = true,\n        AutoCounterHeavy = false,\n        AutoBlockUltimate = true,\n        AutoDodgeNormal = true,\n        AutoCounterDash = true,\n        AutoCounterBullet = true,\n        SmartAdjust = false,\n        DelayDodgeNormal = 0.15,\n        DelayDodgeHeavy = 0.30,\n        ActivateRange = 10,\n        DashKeyDelay = 0.10,\n        BlockDuration = 1.0,\n        DashDirection = \"Neutral\",\n    }\n\n    local FeatureMap = {\n        autoPerfectDodge = \"Enabled\",\n        autoCounterFeint = \"AutoCounterFeint\",\n        autoCounterHeavy = \"AutoCounterHeavy\",\n        autoBlockUltimate = \"AutoBlockUltimate\",\n        autoDodgeNormal = \"AutoDodgeNormal\",\n        autoCounterDash = \"AutoCounterDash\",\n        autoCounterBullet = \"AutoCounterBullet\",\n        smartAdjust = \"SmartAdjust\",\n    }\n\n    local SettingMap = {\n        normalDodgeDelay = \"DelayDodgeNormal\",\n        heavyDodgeDelay = \"DelayDodgeHeavy\",\n        activationRange = \"ActivateRange\",\n        dashKeyDelay = \"DashKeyDelay\",\n        blockDuration = \"BlockDuration\",\n        dashDirection = \"DashDirection\",\n    }\n\n    local DashKeyMap = {\n        [\"Forward (W)\"] = 0x57,\n        [\"Backward (S)\"] = 0x53,\n        [\"Left (A)\"] = 0x41,\n        [\"Right (D)\"] = 0x44,\n        [\"Neutral\"] = nil,\n    }\n\n    local alive = true\n    local hookedMain\n    local originalStartup\n    local originalDash\n    local startupWrapper\n    local dashWrapper\n    local lastAttackTime = 0\n    local lastAttackType\n\n    local function report(message)\n        if type(api.Status) == \"function\" then\n            pcall(api.Status, tostring(message))\n        end\n    end\n\n    local function setValue(id, value)\n        if type(api.ValueChanged) == \"function\" then\n            pcall(api.ValueChanged, id, value)\n        end\n    end\n\n    local function getLockedOn()\n        local states = workspace:FindFirstChild(\"States\")\n        local playerState = states and states:FindFirstChild(player.Name)\n        local occupied = playerState and playerState:FindFirstChild(\"Occupied\")\n        local lockedOn = occupied and occupied:FindFirstChild(\"LockedOn\")\n        local target = lockedOn and lockedOn.Value\n        if target and target:IsA(\"Model\") then\n            return target\n        end\n        return nil\n    end\n\n    local function getRoot(model)\n        return model and model:FindFirstChild(\"HumanoidRootPart\")\n    end\n\n    local function getDistance()\n        local myRoot = getRoot(player.Character)\n        local enemyRoot = getRoot(getLockedOn())\n        if not myRoot or not enemyRoot then\n            return math.huge\n        end\n        return (myRoot.Position - enemyRoot.Position).Magnitude\n    end\n\n    local function keyDown(key)\n        if type(keypress) == \"function\" then\n            return pcall(keypress, key)\n        end\n        return false\n    end\n\n    local function keyUp(key)\n        if type(keyrelease) == \"function\" then\n            return pcall(keyrelease, key)\n        end\n        return false\n    end\n\n    local function mouseDown()\n        if type(mouse1press) == \"function\" then\n            return pcall(mouse1press)\n        end\n        return false\n    end\n\n    local function mouseUp()\n        if type(mouse1release) == \"function\" then\n            return pcall(mouse1release)\n        end\n        return false\n    end\n\n    local function Dodge()\n        local dirKey = DashKeyMap[Config.DashDirection]\n        if dirKey then\n            task.spawn(function()\n                keyDown(dirKey)\n                task.wait(Config.DashKeyDelay)\n                keyUp(dirKey)\n            end)\n        end\n\n        keyDown(0x20)\n        task.wait()\n        keyUp(0x20)\n    end\n\n    local function Block()\n        keyDown(0x46)\n        task.wait(Config.BlockDuration)\n        keyUp(0x46)\n    end\n\n    local function CounterPunch()\n        keyUp(0x46)\n        mouseDown()\n        task.wait()\n        mouseUp()\n    end\n\n    local QUICK_THRESHOLD = 0.35\n    local DELAYED_THRESHOLD = 0.8\n\n    local function checkAntiFeint(currentType)\n        local now = tick()\n        local timeDiff = now - lastAttackTime\n        if lastAttackType and currentType and timeDiff <= DELAYED_THRESHOLD then\n            local isLastNH = lastAttackType == \"normal\" or lastAttackType == \"heavy\"\n            local isCurNH = currentType == \"normal\" or currentType == \"heavy\"\n            if isLastNH and isCurNH and lastAttackType ~= currentType then\n                local result = timeDiff <= QUICK_THRESHOLD and \"quick\" or \"delayed\"\n                lastAttackTime = 0\n                lastAttackType = nil\n                return result\n            end\n        end\n        lastAttackTime = now\n        lastAttackType = currentType\n        return nil\n    end\n\n    local function smartAdjustDelay(scale)\n        if not Config.SmartAdjust then return end\n        scale = tonumber(scale)\n        if not scale then return end\n        scale = math.clamp(scale, 0.1, 2.0)\n\n        local normalDelay = math.clamp(scale * 0.15, 0.03, 0.50)\n        local heavyDelay = math.clamp(scale * 0.30, 0.05, 0.50)\n        normalDelay = math.floor(normalDelay * 100 + 0.5) / 100\n        heavyDelay = math.floor(heavyDelay * 100 + 0.5) / 100\n\n        Config.DelayDodgeNormal = normalDelay\n        Config.DelayDodgeHeavy = heavyDelay\n        setValue(\"normalDodgeDelay\", normalDelay)\n        setValue(\"heavyDodgeDelay\", heavyDelay)\n    end\n\n    local function findCombatModule(timeout)\n        if type(getgc) ~= \"function\" then\n            error(\"This environment does not provide getgc().\")\n        end\n\n        local deadline = os.clock() + (tonumber(timeout) or 15)\n        repeat\n            if not alive then return nil end\n            local ok, objects = pcall(getgc, true)\n            if ok and type(objects) == \"table\" then\n                for _, candidate in next, objects do\n                    if type(candidate) == \"table\"\n                        and type(rawget(candidate, \"StartupHighlight\")) == \"function\"\n                        and type(rawget(candidate, \"DashHighlight\")) == \"function\" then\n                        return candidate\n                    end\n                end\n            end\n            task.wait(0.2)\n        until os.clock() >= deadline\n\n        error(\"Could not locate Untitled Boxing Game's combat module.\")\n    end\n\n    local controller = {}\n\n    function controller:SetFeature(id, value)\n        local key = FeatureMap[id]\n        if not key or type(value) ~= \"boolean\" then\n            return false\n        end\n        Config[key] = value\n        return true\n    end\n\n    function controller:SetSetting(id, value)\n        local key = SettingMap[id]\n        if not key then return false end\n\n        if id == \"dashDirection\" then\n            if not DashKeyMap[value] and value ~= \"Neutral\" then return false end\n            Config[key] = value\n            return true\n        end\n\n        value = tonumber(value)\n        if not value then return false end\n\n        local ranges = {\n            normalDodgeDelay = {0, 1},\n            heavyDodgeDelay = {0, 1},\n            activationRange = {1, 50},\n            dashKeyDelay = {0, 0.5},\n            blockDuration = {0.1, 3},\n        }\n        local range = ranges[id]\n        if not range then return false end\n\n        Config[key] = math.clamp(value, range[1], range[2])\n        return true\n    end\n\n    function controller:GetValue(id)\n        local key = FeatureMap[id] or SettingMap[id]\n        return key and Config[key] or nil\n    end\n\n    function controller:Stop()\n        if not alive then return end\n        alive = false\n        Config.Enabled = false\n\n        if hookedMain then\n            if hookedMain.StartupHighlight == startupWrapper then\n                hookedMain.StartupHighlight = originalStartup\n            end\n            if hookedMain.DashHighlight == dashWrapper then\n                hookedMain.DashHighlight = originalDash\n            end\n        end\n        report(\"Untitled Boxing Game features stopped.\")\n    end\n\n    report(\"Connecting to Untitled Boxing Game combat module...\")\n    hookedMain = findCombatModule(15)\n    originalStartup = hookedMain.StartupHighlight\n    originalDash = hookedMain.DashHighlight\n\n    startupWrapper = function(v326)\n        if not alive or not Config.Enabled then\n            return originalStartup(v326)\n        end\n\n        if type(v326) == \"table\" then\n            local character = v326[2]\n            local isHeavy = v326[3]\n            local isUltimate = v326[5]\n            local startupScale = v326[6]\n            local isFeint = v326[7]\n            local lockedOn = getLockedOn()\n\n            if lockedOn and character == lockedOn and getDistance() <= Config.ActivateRange then\n                local attackType = isFeint and \"feint\" or (isHeavy and \"heavy\" or (isUltimate and \"ultimate\" or \"normal\"))\n                local antiFeint = checkAntiFeint(attackType)\n\n                if Config.SmartAdjust then\n                    smartAdjustDelay(startupScale)\n                end\n\n                task.spawn(function()\n                    if not alive or not Config.Enabled then return end\n\n                    if antiFeint == \"quick\" then\n                        if Config.AutoDodgeNormal then\n                            local baseDelay = isHeavy and Config.DelayDodgeHeavy or Config.DelayDodgeNormal\n                            task.wait(baseDelay + 0.05)\n                            if alive and Config.Enabled then\n                                task.spawn(Dodge)\n                            end\n                        end\n                    elseif antiFeint == \"delayed\" then\n                        if Config.AutoCounterBullet then\n                            task.wait(0.08)\n                            if alive and Config.Enabled then\n                                CounterPunch()\n                            end\n                        end\n                    else\n                        if isFeint and Config.AutoCounterFeint then\n                            CounterPunch()\n                        elseif isHeavy and Config.AutoCounterHeavy then\n                            CounterPunch()\n                        elseif isUltimate and Config.AutoBlockUltimate then\n                            Block()\n                        elseif isHeavy and Config.AutoDodgeNormal then\n                            task.wait(Config.DelayDodgeHeavy)\n                            if alive and Config.Enabled then\n                                task.spawn(Dodge)\n                            end\n                        elseif Config.AutoDodgeNormal then\n                            task.wait(Config.DelayDodgeNormal)\n                            if alive and Config.Enabled then\n                                task.spawn(Dodge)\n                            end\n                        end\n                    end\n                end)\n            end\n        end\n\n        return originalStartup(v326)\n    end\n\n    dashWrapper = function(v312)\n        if alive and Config.Enabled and type(v312) == \"table\" then\n            local character = v312[2]\n            local lockedOn = getLockedOn()\n            if lockedOn and lockedOn == character then\n                local distance = getDistance()\n\n                if distance <= Config.ActivateRange and Config.AutoCounterBullet then\n                    CounterPunch()\n                end\n\n                if distance <= Config.ActivateRange and Config.AutoCounterDash then\n                    local enemyRoot = getRoot(lockedOn)\n                    local myRoot = getRoot(player.Character)\n                    if enemyRoot and myRoot then\n                        local startDistance = (enemyRoot.Position - myRoot.Position).Magnitude\n                        task.delay(0.06, function()\n                            if not alive or not Config.Enabled then return end\n                            if not enemyRoot.Parent or not myRoot.Parent then return end\n\n                            local endDistance = (enemyRoot.Position - myRoot.Position).Magnitude\n                            local distanceChange = endDistance - startDistance\n                            if distanceChange < 1.5 then\n                                CounterPunch()\n                            end\n                        end)\n                    end\n                end\n            end\n        end\n\n        return originalDash(v312)\n    end\n\n    hookedMain.StartupHighlight = startupWrapper\n    hookedMain.DashHighlight = dashWrapper\n    report(\"Untitled Boxing Game features ready. Enable Auto Perfect Dodge to start.\")\n\n    return controller\nend"
+}
