@@ -1,0 +1,257 @@
+{
+  "format": "harmonia-music-library",
+  "version": 1,
+  "description": "HARMONIA music catalog. Audio files and timed lyrics are loaded from their source URLs at runtime.",
+  "tracks": [
+    {
+      "name": "I Wish You Love",
+      "artist": "Laufey",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/Laufey",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/dc",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/fey"
+    },
+    {
+      "name": "Smile",
+      "artist": "Lily Allen",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/somelivymp3",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/smile",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/lild"
+    },
+    {
+      "name": "Harvey",
+      "artist": "Her's",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/HerHoney",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/oh%20boy",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/alex"
+    },
+    {
+      "name": "Luv(sic)",
+      "artist": "Nujabes",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/luvsic",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/sicsic",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/nunu"
+    },
+    {
+      "name": "Clint Eastwood",
+      "artist": "Gorillaz",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/east",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/millio",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/gorili"
+    },
+    {
+      "name": "Stan",
+      "artist": "Eminem",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/notsobad",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/easts",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/emm"
+    },
+    {
+      "name": "Duvet",
+      "artist": "Bôa",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/dovet",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/kalid",
+      "lyricsOffset": -1,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/duvd"
+    },
+    {
+      "name": "Embrace It",
+      "artist": "NDOTZ",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/atmos",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/relay",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/ndotz"
+    },
+    {
+      "name": "Pink Lemonade",
+      "artist": "LeoStayTrill",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/lemonade",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/pink",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/leo"
+    },
+    {
+      "name": "2s N 3s",
+      "artist": "LeoStayTrill, Clean Bandit",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/bandit",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/clean",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/leo"
+    },
+    {
+      "name": "Rude",
+      "artist": "MAGIC!",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/rd",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/sat",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/fsd"
+    },
+    {
+      "name": "Double Take",
+      "artist": "Dhruv",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/butyou",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/loc",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/alg"
+    },
+    {
+      "name": "Feel It",
+      "artist": "d4vd",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/feeline",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/nomore",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/d4vd"
+    },
+    {
+      "name": "Tek It",
+      "artist": "Cafuné",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/catd",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/teak",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/cafune"
+    },
+    {
+      "name": "SEE YOU AGAIN ft. Kali Uchis",
+      "artist": "Tyler, The Creator",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/sdi",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/ler",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/tyty"
+    },
+    {
+      "name": "Money Trees",
+      "artist": "Kendrick Lamar",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/bloh",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/wip",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/drek"
+    },
+    {
+      "name": "prom dress",
+      "artist": "mxmtoon",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/que",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/pora",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/nuut"
+    },
+    {
+      "name": "blue",
+      "artist": "Young Kai",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/kai",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/Youngb",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/youngkai"
+    },
+    {
+      "name": "Cupid",
+      "artist": "FIFTY FIFTY",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/cupi",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/lostts",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/fithty"
+    },
+    {
+      "name": "Creep",
+      "artist": "Radiohead",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/creer",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/dgcg",
+      "lyricsOffset": -1,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/kld"
+    },
+    {
+      "name": "Get You ft. Kali Uchis",
+      "artist": "Daniel Caesar",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/gfd",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/kalt",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/faer"
+    },
+    {
+      "name": "deja vu",
+      "artist": "Olivia Rodrigo",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/wedad",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/cgf",
+      "lyricsOffset": 1,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/gafc"
+    },
+    {
+      "name": "luther",
+      "artist": "Kendrick Lamar",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/cong",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/ftr",
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/drek"
+    },
+    {
+      "name": "Pass The Dutchie",
+      "artist": "Musical Youth",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/ase",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/gfcv",
+      "lyricsOffset": 0.5,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/ffg"
+    },
+    {
+      "name": "SHUT UP MY MOM'S CALLING",
+      "artist": "HOTEL UGLY",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/2hf",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/h2h",
+      "lyricsOffset": 19,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/reso"
+    },
+    {
+      "name": "The Real Slim Shady",
+      "artist": "Eminem",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/hjg",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/standf",
+      "lyricsOffset": 0.5,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/emm"
+    },
+    {
+      "name": "rises the moon",
+      "artist": "Liana Flores",
+      "id": 0,
+      "format": "mp3",
+      "base64URL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/hjff",
+      "lyricsURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/tolk",
+      "lyricsOffset": 1,
+      "artistPfpURL": "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/reset"
+    }
+  ]
+}
