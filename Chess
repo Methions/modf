@@ -1,0 +1,573 @@
+-- HARMONIA CHESS | rules + controller module
+-- Hosted separately from the main Harmonia script.
+-- Requires the companion Harmonia_Chess_Engine.lua raw URL below.
+
+local BOT_ENGINE_URL = _G.HARMONIA_CHESS_ENGINE_URL or "https://raw.githubusercontent.com/Methions/modf/refs/heads/main/Harmonia_Chess_Engine.lua"
+local START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+local DIFFICULTIES = {
+    {Id = "Beginner",      Name = "Beginner",      Elo = "~400",  Depth = 1,  Time = 0.12, Nodes = 100000, Random = 0.58, Book = false},
+    {Id = "Novice",        Name = "Novice",        Elo = "~600",  Depth = 2,  Time = 0.16, Nodes = 140000, Random = 0.46, Book = false},
+    {Id = "Casual",        Name = "Casual",        Elo = "~800",  Depth = 3,  Time = 0.22, Nodes = 180000, Random = 0.34, Book = false},
+    {Id = "Club",          Name = "Club",          Elo = "~1000", Depth = 4,  Time = 0.30, Nodes = 250000, Random = 0.24, Book = false},
+    {Id = "Intermediate",  Name = "Intermediate",  Elo = "~1200", Depth = 6,  Time = 0.42, Nodes = 350000, Random = 0.16, Book = true},
+    {Id = "Advanced",      Name = "Advanced",      Elo = "~1400", Depth = 8,  Time = 0.58, Nodes = 500000, Random = 0.11, Book = true},
+    {Id = "Expert",        Name = "Expert",        Elo = "~1600", Depth = 10, Time = 0.80, Nodes = 750000, Random = 0.07, Book = true},
+    {Id = "Candidate",     Name = "Candidate",     Elo = "~1800", Depth = 14, Time = 1.10, Nodes = 1100000,Random = 0.035,Book = true},
+    {Id = "Master",        Name = "Master",        Elo = "~2200", Depth = 18, Time = 1.55, Nodes = 1800000,Random = 0.012,Book = true},
+    {Id = "Grandmaster",   Name = "Grandmaster",   Elo = "~2600", Depth = 24, Time = 2.20, Nodes = 2800000,Random = 0.003,Book = true},
+    {Id = "Engine",        Name = "Engine",        Elo = "3000+", Depth = 34, Time = 3.00, Nodes = 5000000,Random = 0,     Book = true},
+}
+
+local function getEngine()
+    local engine = _G.__ROBERTS_ENGINE_API or _G.__BUNNYS_GAMBIT_API
+    if type(engine) == "table" and engine.SupportsHarmoniaChessBridge == true
+        and type(engine.GetLegalMovesFromFEN) == "function"
+        and type(engine.ApplyMoveToFEN) == "function"
+        and type(engine.GetPositionInfoFromFEN) == "function"
+        and type(engine.GetBestMoveFromFEN) == "function" then
+        return engine
+    end
+
+    assert(game ~= nil, "Roblox game context is unavailable")
+    assert(type(loadstring) == "function", "loadstring is unavailable in this environment")
+    assert(type(BOT_ENGINE_URL) == "string" and BOT_ENGINE_URL:match("^https?://"), "Bot engine URL is not configured")
+
+    local source = game:HttpGet(BOT_ENGINE_URL)
+    assert(type(source) == "string" and #source > 1000, "Chess bot engine download was empty")
+    local runner, compileError = loadstring(source, "Harmonia_Chess_BotEngine")
+    assert(type(runner) == "function", compileError or "Chess bot engine did not compile")
+    runner()
+
+    engine = _G.__ROBERTS_ENGINE_API or _G.__BUNNYS_GAMBIT_API
+    assert(type(engine) == "table" and engine.SupportsHarmoniaChessBridge == true,
+        "The uploaded bot engine is missing the Harmonia chess bridge. Use the supplied patched engine file.")
+    return engine
+end
+
+local function cloneArray(source)
+    local out = {}
+    for i, value in ipairs(source or {}) do
+        if type(value) == "table" then
+            local copy = {}
+            for k, v in pairs(value) do copy[k] = v end
+            out[i] = copy
+        else
+            out[i] = value
+        end
+    end
+    return out
+end
+
+local function splitUci(uci)
+    if type(uci) ~= "string" then return nil end
+    local from, to, promotion = uci:match("^([a-h][1-8])([a-h][1-8])([qrbn]?)$")
+    return from, to, promotion
+end
+
+local function squareParts(square)
+    if type(square) ~= "string" or not square:match("^[a-h][1-8]$") then return nil end
+    return string.byte(square, 1) - 96, tonumber(square:sub(2, 2))
+end
+
+local function sideName(side)
+    return side == "w" and "White" or "Black"
+end
+
+local function positionKey(info)
+    return info and info.Hash or nil
+end
+
+return function(api)
+    api = type(api) == "table" and api or {}
+    local Engine = getEngine()
+    if type(Engine.Configure) == "function" then
+        pcall(Engine.Configure, Engine, {
+            SliceTime = 0.004,
+            YieldEvery = 32,
+            TimeMultiplier = 1,
+            TargetDepth = 24,
+            MaxQDepth = 10,
+            NodeLimit = 5000000,
+            HashBits = 17,
+            UseBook = true,
+        })
+    end
+
+    local stopped = false
+    local searchToken = 0
+    local fen = START_FEN
+    local initialFen = START_FEN
+    local playerSide = "w"
+    local difficultyId = "Beginner"
+    local selectedSquare = nil
+    local selectedTargets = {}
+    local flipped = false
+    local moveLog = {}
+    local repetitions = {}
+    local botThinking = false
+    local botSearchActive = false
+    local message = "Your move."
+    local result = nil
+    local currentInfo = assert(Engine:GetPositionInfoFromFEN(fen))
+
+    local function tierIndex(id)
+        for i, tier in ipairs(DIFFICULTIES) do
+            if tier.Id == id then return i end
+        end
+        return 1
+    end
+
+    local function getTier()
+        return DIFFICULTIES[tierIndex(difficultyId)]
+    end
+
+    local function rebuildRepetitions()
+        repetitions = {}
+        local startInfo = Engine:GetPositionInfoFromFEN(initialFen)
+        if startInfo then
+            local key = positionKey(startInfo)
+            if key then repetitions[key] = 1 end
+        end
+        for _, item in ipairs(moveLog) do
+            local info = Engine:GetPositionInfoFromFEN(item.AfterFEN)
+            local key = positionKey(info)
+            if key then repetitions[key] = (repetitions[key] or 0) + 1 end
+        end
+    end
+
+    local function getOutcome(info)
+        if #info.LegalMoves == 0 then
+            if info.InCheck then return "checkmate" end
+            return "stalemate"
+        end
+        if info.HalfmoveClock >= 100 then return "fifty-move draw" end
+        if info.InsufficientMaterial then return "draw by insufficient material" end
+        local key = positionKey(info)
+        if key and (repetitions[key] or 0) >= 3 then return "draw by repetition" end
+        return nil
+    end
+
+    local function updateMessage()
+        currentInfo = assert(Engine:GetPositionInfoFromFEN(fen))
+        local forcedResult = result == "resignation" and result or nil
+        result = forcedResult or getOutcome(currentInfo)
+        if result == "resignation" then
+            message = sideName(playerSide) .. " resigned. " .. sideName(playerSide == "w" and "b" or "w") .. " wins."
+        elseif result == "checkmate" then
+            message = sideName(currentInfo.Turn) .. " is checkmated. " .. sideName(currentInfo.Turn == "w" and "b" or "w") .. " wins."
+        elseif result then
+            message = "Game drawn: " .. result .. "."
+        elseif botThinking then
+            message = getTier().Name .. " is thinking..."
+        elseif currentInfo.InCheck then
+            message = sideName(currentInfo.Turn) .. " is in check."
+        elseif currentInfo.Turn == playerSide then
+            message = "Your move. " .. sideName(playerSide) .. " to play."
+        else
+            message = getTier().Name .. " to move."
+        end
+    end
+
+    local function publish()
+        if stopped then return end
+        updateMessage()
+        local targets = {}
+        for _, square in ipairs(selectedTargets) do targets[#targets + 1] = square end
+        local state = {
+            FEN = fen,
+            Board = currentInfo.Board,
+            Turn = currentInfo.Turn,
+            PlayerSide = playerSide,
+            Orientation = (flipped ~= (playerSide == "b")) and "black" or "white",
+            Difficulty = difficultyId,
+            DifficultyName = getTier().Name,
+            DifficultyElo = getTier().Elo,
+            IsThinking = botThinking,
+            InCheck = currentInfo.InCheck,
+            SelectedSquare = selectedSquare,
+            LegalTargets = targets,
+            LastMove = moveLog[#moveLog] and moveLog[#moveLog].UCI or nil,
+            MoveLog = cloneArray(moveLog),
+            Message = message,
+            Result = result,
+            LegalMoveCount = #currentInfo.LegalMoves,
+        }
+        if type(api.StateChanged) == "function" then pcall(api.StateChanged, state) end
+        if type(api.DisplayChanged) == "function" then pcall(api.DisplayChanged, "chess-state", state) end
+        if type(api.Status) == "function" then pcall(api.Status, message) end
+    end
+
+    local function clearSelection()
+        selectedSquare = nil
+        selectedTargets = {}
+    end
+
+    local function selectSquare(square)
+        selectedSquare = square
+        selectedTargets = {}
+        if not square then return end
+        for _, move in ipairs(currentInfo.LegalMoves) do
+            local from, to = splitUci(move)
+            if from == square then
+                local found = false
+                for _, existing in ipairs(selectedTargets) do
+                    if existing == to then found = true break end
+                end
+                if not found then selectedTargets[#selectedTargets + 1] = to end
+            end
+        end
+    end
+
+    local function makeSan(beforeFen, beforeInfo, uci, afterInfo)
+        local from, to, promotion = splitUci(uci)
+        if not from or not to then return uci end
+        local ff, fr = squareParts(from)
+        local tf, tr = squareParts(to)
+        local piece = beforeInfo.Board[fr][ff]
+        local destination = beforeInfo.Board[tr][tf]
+        local isPawn = piece:lower() == "p"
+        local capture = destination ~= "" or (isPawn and ff ~= tf)
+        local san
+
+        if piece:lower() == "k" and math.abs(tf - ff) == 2 then
+            san = tf > ff and "O-O" or "O-O-O"
+        else
+            local prefix = ""
+            if not isPawn then
+                prefix = piece:upper()
+                local alternatives = {}
+                for _, candidate in ipairs(beforeInfo.LegalMoves) do
+                    if candidate ~= uci then
+                        local cFrom, cTo = splitUci(candidate)
+                        if cTo == to then
+                            local cf, cr = squareParts(cFrom)
+                            local other = beforeInfo.Board[cr][cf]
+                            if other ~= "" and other:upper() == piece:upper() then
+                                alternatives[#alternatives + 1] = {File = cf, Rank = cr}
+                            end
+                        end
+                    end
+                end
+                if #alternatives > 0 then
+                    local sameFile, sameRank = false, false
+                    for _, item in ipairs(alternatives) do
+                        if item.File == ff then sameFile = true end
+                        if item.Rank == fr then sameRank = true end
+                    end
+                    if not sameFile then prefix ..= string.char(96 + ff)
+                    elseif not sameRank then prefix ..= tostring(fr)
+                    else prefix ..= from end
+                end
+            elseif capture then
+                prefix = string.char(96 + ff)
+            end
+            if capture then prefix ..= "x" end
+            san = prefix .. to
+            if promotion ~= "" then san ..= "=" .. promotion:upper() end
+        end
+
+        if afterInfo.InCheck then
+            if #afterInfo.LegalMoves == 0 then san ..= "#" else san ..= "+" end
+        end
+        return san
+    end
+
+    local function playMove(uci, byBot)
+        if result or stopped then return false, "Game is over" end
+        local legal = false
+        for _, candidate in ipairs(currentInfo.LegalMoves) do
+            if candidate == uci then legal = true break end
+        end
+        if not legal then return false, "That move is not legal" end
+
+        local beforeFen = fen
+        local beforeInfo = currentInfo
+        local nextFen, applyError = Engine:ApplyMoveToFEN(fen, uci)
+        if not nextFen then return false, applyError or "Move could not be applied" end
+        local afterInfo, infoError = Engine:GetPositionInfoFromFEN(nextFen)
+        if not afterInfo then return false, infoError or "Could not read the new position" end
+        local san = makeSan(beforeFen, beforeInfo, uci, afterInfo)
+        moveLog[#moveLog + 1] = {
+            UCI = uci,
+            SAN = san,
+            Side = beforeInfo.Turn,
+            BeforeFEN = beforeFen,
+            AfterFEN = nextFen,
+            ByBot = byBot == true,
+        }
+        fen = nextFen
+        currentInfo = afterInfo
+        clearSelection()
+        local key = positionKey(afterInfo)
+        if key then repetitions[key] = (repetitions[key] or 0) + 1 end
+        result = getOutcome(currentInfo)
+        publish()
+        return true
+    end
+
+    local startBotTurn
+    startBotTurn = function()
+        -- The engine has shared transposition/history tables. Never overlap two
+        -- searches, even when an Undo or New Game cancels an in-flight search.
+        if stopped or result or currentInfo.Turn == playerSide or botThinking or botSearchActive then return end
+        searchToken += 1
+        local myToken = searchToken
+        local tier = getTier()
+        botThinking = true
+        botSearchActive = true
+        publish()
+
+        task.spawn(function()
+            local legal = currentInfo.LegalMoves
+            if #legal == 0 then
+                botThinking = false
+                botSearchActive = false
+                publish()
+                return
+            end
+
+            local move
+            if tier.Random > 0 and math.random() < tier.Random then
+                move = legal[math.random(1, #legal)]
+            else
+                local ok, searched = pcall(function()
+                    return Engine:GetBestMoveFromFEN(fen, tier.Time, {
+                        TargetDepth = tier.Depth,
+                        MaxDepth = tier.Depth,
+                        NodeLimit = tier.Nodes,
+                        TimeMultiplier = 1,
+                        UseBook = tier.Book,
+                        SliceTime = 0.004,
+                        YieldEvery = 32,
+                        Cancel = function()
+                            return stopped or myToken ~= searchToken
+                        end,
+                    })
+                end)
+                if ok then move = searched end
+            end
+
+            if stopped or myToken ~= searchToken then
+                botSearchActive = false
+                if not stopped and not result and not botThinking and currentInfo.Turn ~= playerSide then
+                    task.defer(startBotTurn)
+                end
+                return
+            end
+            local stillLegal = false
+            for _, candidate in ipairs(currentInfo.LegalMoves) do
+                if candidate == move then stillLegal = true break end
+            end
+            if not stillLegal then move = legal[math.random(1, #legal)] end
+            botThinking = false
+            botSearchActive = false
+            playMove(move, true)
+        end)
+    end
+
+    local function resetGame()
+        searchToken += 1
+        botThinking = false
+        fen = START_FEN
+        initialFen = START_FEN
+        moveLog = {}
+        repetitions = {}
+        clearSelection()
+        currentInfo = assert(Engine:GetPositionInfoFromFEN(fen))
+        local key = positionKey(currentInfo)
+        if key then repetitions[key] = 1 end
+        result = nil
+        message = "New game."
+        publish()
+        if playerSide == "b" then startBotTurn() end
+        return true
+    end
+
+    local function undo()
+        if #moveLog == 0 then return false end
+        searchToken += 1
+        botThinking = false
+        local count = currentInfo.Turn == playerSide and math.min(2, #moveLog) or 1
+        for _ = 1, count do
+            local last = table.remove(moveLog)
+            if not last then break end
+            fen = last.BeforeFEN
+        end
+        clearSelection()
+        rebuildRepetitions()
+        currentInfo = assert(Engine:GetPositionInfoFromFEN(fen))
+        result = nil
+        publish()
+        return true
+    end
+
+    local function clickSquare(square, promotionChoice)
+        if stopped or result then return false end
+        if type(square) ~= "string" or not square:match("^[a-h][1-8]$") then return false end
+        if botThinking or currentInfo.Turn ~= playerSide then return false end
+
+        if selectedSquare then
+            local chosen
+            local requestedPromotion = type(promotionChoice) == "string" and promotionChoice:lower():sub(1, 1) or "q"
+            for _, move in ipairs(currentInfo.LegalMoves) do
+                local from, to, promotion = splitUci(move)
+                if from == selectedSquare and to == square then
+                    if promotion == "" then
+                        chosen = move
+                        break
+                    elseif promotion == requestedPromotion then
+                        chosen = move
+                        break
+                    end
+                end
+            end
+            if chosen then
+                local ok = playMove(chosen, false)
+                if ok then startBotTurn() end
+                return ok
+            end
+        end
+
+        local file, rank = squareParts(square)
+        local piece = currentInfo.Board[rank][file]
+        if piece ~= "" and ((piece:match("%u") and playerSide == "w") or (piece:match("%l") and playerSide == "b")) then
+            selectSquare(square)
+        else
+            clearSelection()
+        end
+        publish()
+        return true
+    end
+
+    local controller = {}
+
+    function controller:GetState()
+        updateMessage()
+        local targets = cloneArray(selectedTargets)
+        return {
+            FEN = fen,
+            Board = currentInfo.Board,
+            Turn = currentInfo.Turn,
+            PlayerSide = playerSide,
+            Orientation = (flipped ~= (playerSide == "b")) and "black" or "white",
+            Difficulty = difficultyId,
+            DifficultyName = getTier().Name,
+            DifficultyElo = getTier().Elo,
+            IsThinking = botThinking,
+            InCheck = currentInfo.InCheck,
+            SelectedSquare = selectedSquare,
+            LegalTargets = targets,
+            LastMove = moveLog[#moveLog] and moveLog[#moveLog].UCI or nil,
+            MoveLog = cloneArray(moveLog),
+            Message = message,
+            Result = result,
+            LegalMoveCount = #currentInfo.LegalMoves,
+        }
+    end
+
+    function controller:ClickSquare(square, promotionChoice) return clickSquare(square, promotionChoice) end
+    function controller:GetPromotionChoices(fromSquare, toSquare)
+        if type(fromSquare) ~= "string" or type(toSquare) ~= "string" then return {} end
+        local available = {}
+        for _, move in ipairs(currentInfo.LegalMoves) do
+            local from, to, promotion = splitUci(move)
+            if from == fromSquare and to == toSquare and promotion ~= "" then
+                available[promotion] = true
+            end
+        end
+        local choices = {}
+        for _, code in ipairs({"q", "r", "b", "n"}) do
+            if available[code] then choices[#choices + 1] = code end
+        end
+        return choices
+    end
+    function controller:NewGame() return resetGame() end
+    function controller:Undo() return undo() end
+
+    function controller:SetDifficulty(id)
+        if type(id) ~= "string" then return false end
+        local found = false
+        for _, tier in ipairs(DIFFICULTIES) do
+            if tier.Id == id then found = true break end
+        end
+        if not found then return false end
+        difficultyId = id
+        publish()
+        return true
+    end
+
+    function controller:SetPlayerSide(side)
+        if botSearchActive then return false end
+        if side == "White" or side == "white" or side == "w" then playerSide = "w"
+        elseif side == "Black" or side == "black" or side == "b" then playerSide = "b"
+        else return false end
+        return resetGame()
+    end
+
+    function controller:CycleDifficulty(direction)
+        if botSearchActive then return false end
+        local index = tierIndex(difficultyId)
+        index = ((index - 1 + (direction or 1)) % #DIFFICULTIES) + 1
+        difficultyId = DIFFICULTIES[index].Id
+        publish()
+        return true
+    end
+
+    function controller:FlipBoard()
+        flipped = not flipped
+        publish()
+        return true
+    end
+
+    function controller:SetFeature(id, value)
+        if id == "new_game" then return resetGame() end
+        if id == "undo" then return undo() end
+        if id == "flip_board" then flipped = value == true; publish(); return true end
+        if id == "show_legal_moves" then return true end
+        return false
+    end
+
+    function controller:SetSetting(id, value)
+        if id == "difficulty" then return self:SetDifficulty(value) end
+        if id == "player_side" then return self:SetPlayerSide(value) end
+        return false
+    end
+
+    function controller:GetValue(id)
+        if id == "show_legal_moves" then return true end
+        if id == "new_game" or id == "undo" then return false end
+        if id == "flip_board" then return flipped end
+        return nil
+    end
+
+    function controller:Resign()
+        if result then return false end
+        searchToken += 1
+        botThinking = false
+        result = "resignation"
+        message = sideName(playerSide) .. " resigned. " .. sideName(playerSide == "w" and "b" or "w") .. " wins."
+        publish()
+        return true
+    end
+
+    function controller:GetEngineStats()
+        if type(Engine.GetStats) == "function" then
+            local ok, stats = pcall(Engine.GetStats, Engine)
+            if ok then return stats end
+        end
+        return {}
+    end
+
+    function controller:Stop()
+        stopped = true
+        searchToken += 1
+        botThinking = false
+        return true
+    end
+
+    rebuildRepetitions()
+    publish()
+    if playerSide == "b" then startBotTurn() end
+    return controller
+end
