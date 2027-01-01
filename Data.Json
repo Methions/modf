@@ -1,0 +1,608 @@
+{
+  "schemaVersion": 1,
+  "package": "harmonia-chess-presentation",
+  "version": "1.0.0",
+  "assets": {
+    "pieces": {
+      "baseUrl": "https://raw.githubusercontent.com/oakmac/chessboardjs/bfb9315cd44d22c4a3ccc883ab4c0b42e902557e/website/img/chesspieces/wikipedia/",
+      "codes": [
+        "wP",
+        "wN",
+        "wB",
+        "wR",
+        "wQ",
+        "wK",
+        "bP",
+        "bN",
+        "bB",
+        "bR",
+        "bQ",
+        "bK"
+      ],
+      "extension": ".png"
+    },
+    "sounds": {
+      "baseUrl": "https://raw.githubusercontent.com/lichess-org/lila/01197cbd84fbb36cacf5d362a238bfadd52a0d47/public/sound/sfx/",
+      "files": [
+        "Move",
+        "Capture",
+        "Check",
+        "Victory",
+        "Defeat",
+        "Draw",
+        "GenericNotify"
+      ],
+      "extension": ".mp3",
+      "credit": "Enigmahack / Lichess sound set; see upstream license terms."
+    },
+    "avatars": {
+      "urlTemplate": "https://api.dicebear.com/9.x/personas/png?size=128&seed={seed}",
+      "extension": ".png"
+    }
+  },
+  "groups": [
+    "New to chess",
+    "Intermediate",
+    "Expert",
+    "Masters"
+  ],
+  "bots": [
+    {
+      "group": "New to chess",
+      "id": "Beginner",
+      "name": "Pip",
+      "elo": "400",
+      "seed": "Pip",
+      "color": [
+        232,
+        132,
+        92
+      ],
+      "hello": "Hi, I'm Pip! I just learned how the horse moves.",
+      "lines": {
+        "move": [
+          "I hope that was a sensible move.",
+          "I remembered to protect my pawn this time."
+        ],
+        "capture": [
+          "Oh! I can take that?",
+          "I saw that one just in time."
+        ]
+      }
+    },
+    {
+      "group": "New to chess",
+      "id": "Novice",
+      "name": "Nia",
+      "elo": "600",
+      "seed": "Nia",
+      "color": [
+        96,
+        156,
+        214
+      ],
+      "hello": "Hey! Go easy on me, okay?",
+      "lines": {
+        "plan": [
+          "I am trying not to leave anything hanging.",
+          "I think I can improve this knight."
+        ],
+        "reply": [
+          "That is a clever idea. I will think about it.",
+          "I did not expect that square."
+        ]
+      }
+    },
+    {
+      "group": "New to chess",
+      "id": "Casual",
+      "name": "Bram",
+      "elo": "800",
+      "seed": "Bram",
+      "color": [
+        176,
+        106,
+        82
+      ],
+      "hello": "A quick game? I've got time.",
+      "lines": {
+        "move": [
+          "Nothing fancy. Just a useful move.",
+          "I will keep it simple for now."
+        ],
+        "draw": [
+          "A draw is all right by me.",
+          "That was a decent game."
+        ]
+      }
+    },
+    {
+      "group": "Intermediate",
+      "id": "Club",
+      "name": "Rosa",
+      "elo": "1000",
+      "seed": "Rosa",
+      "color": [
+        206,
+        98,
+        128
+      ],
+      "hello": "Club night rules: no taking it personally.",
+      "lines": {
+        "capture": [
+          "That exchange changes the club standings.",
+          "I saw the loose piece."
+        ],
+        "reply": [
+          "That is a club-level problem. I will solve it.",
+          "Good practical move."
+        ]
+      }
+    },
+    {
+      "group": "Intermediate",
+      "id": "Intermediate",
+      "name": "Kenji",
+      "elo": "1200",
+      "seed": "Kenji",
+      "color": [
+        86,
+        148,
+        132
+      ],
+      "hello": "Develop your pieces. I will.",
+      "lines": {
+        "plan": [
+          "Piece activity first. Tactics after.",
+          "I want every piece to have a job."
+        ],
+        "move": [
+          "A developing move with a point.",
+          "I am improving my position."
+        ]
+      }
+    },
+    {
+      "group": "Intermediate",
+      "id": "Advanced",
+      "name": "Amara",
+      "elo": "1400",
+      "seed": "Amara",
+      "color": [
+        146,
+        112,
+        196
+      ],
+      "hello": "I love a good tactic. Do you?",
+      "lines": {
+        "check": [
+          "The king is part of the calculation now.",
+          "I wanted that tempo."
+        ],
+        "plan": [
+          "There may be a tactic if the pieces line up.",
+          "I am watching for a forcing sequence."
+        ]
+      }
+    },
+    {
+      "group": "Expert",
+      "id": "Expert",
+      "name": "Viktor",
+      "elo": "1600",
+      "seed": "Viktor",
+      "color": [
+        108,
+        118,
+        142
+      ],
+      "hello": "Every loose piece is mine.",
+      "lines": {
+        "threatened": [
+          "You found the loose piece. I allowed that.",
+          "I need to stop giving you targets."
+        ],
+        "move": [
+          "I will take the active square.",
+          "The position has a weakness. I intend to use it."
+        ]
+      }
+    },
+    {
+      "group": "Expert",
+      "id": "Candidate",
+      "name": "Leila",
+      "elo": "1800",
+      "seed": "Leila",
+      "color": [
+        190,
+        130,
+        60
+      ],
+      "hello": "Show me your best opening.",
+      "lines": {
+        "opening": [
+          "The opening is over. Now show me your plan.",
+          "I wanted this pawn structure."
+        ],
+        "reply": [
+          "That changes the candidate moves.",
+          "I will take another look at the centre."
+        ]
+      }
+    },
+    {
+      "group": "Masters",
+      "id": "Master",
+      "name": "Otto",
+      "elo": "2200",
+      "seed": "Otto",
+      "color": [
+        92,
+        104,
+        88
+      ],
+      "hello": "Patience. The endgame decides.",
+      "lines": {
+        "endgame": [
+          "The king belongs in the centre now.",
+          "Endgames reward patience."
+        ],
+        "plan": [
+          "I am counting the pawn breaks.",
+          "The small details will decide this."
+        ]
+      }
+    },
+    {
+      "group": "Masters",
+      "id": "Grandmaster",
+      "name": "Sana",
+      "elo": "2600",
+      "seed": "Sana",
+      "color": [
+        70,
+        90,
+        150
+      ],
+      "hello": "Take your time. You'll need it.",
+      "lines": {
+        "check": [
+          "A forcing move. Keep calculating.",
+          "The king has very few comfortable squares."
+        ],
+        "plan": [
+          "The position has a hidden resource. I am looking for it.",
+          "I will not rush the conversion."
+        ]
+      }
+    },
+    {
+      "group": "Masters",
+      "id": "Engine",
+      "name": "Titan",
+      "elo": "3000+",
+      "seed": "Titan",
+      "color": [
+        150,
+        54,
+        54
+      ],
+      "hello": "Calculation started.",
+      "lines": {
+        "move": [
+          "Candidate move selected.",
+          "Position updated. Continuing calculation."
+        ],
+        "check": [
+          "King safety constraint detected.",
+          "Forcing line identified."
+        ]
+      }
+    }
+  ],
+  "dialogue": {
+    "greeting": [
+      "Ready when you are.",
+      "Let us see what kind of game this becomes.",
+      "The board is yours to open.",
+      "I have a few ideas. Let us test them.",
+      "A clean board and a fresh position.",
+      "Play your plan, not mine.",
+      "No need to rush the first move.",
+      "I wonder which opening you chose.",
+      "All right. Your move.",
+      "Let us make this one interesting.",
+      "I have been looking forward to a game.",
+      "Show me how you approach the centre.",
+      "The pieces are set. We can begin.",
+      "I will be watching the diagonals.",
+      "A new game always starts with possibilities."
+    ],
+    "move": [
+      "I am keeping the position flexible.",
+      "That move gives me a little more room.",
+      "I want to improve this piece before committing.",
+      "One move at a time. The position will tell us more.",
+      "I am looking for a useful square, not a flashy one.",
+      "This keeps my options open.",
+      "I would rather improve than force something.",
+      "Let us see how you respond to this.",
+      "The centre is still worth watching.",
+      "I have a plan, but it is not finished yet.",
+      "That develops with a purpose.",
+      "I am connecting the pieces.",
+      "The position is changing slowly.",
+      "I can work with this structure.",
+      "A small improvement can matter later.",
+      "I am trying to make my pieces cooperate."
+    ],
+    "capture": [
+      "That piece was no longer safe.",
+      "I will take the exchange you offered.",
+      "The capture changes the balance a little.",
+      "I had to consider that capture carefully.",
+      "Thank you. I will take it.",
+      "That was part of the calculation.",
+      "The position called for a capture.",
+      "I do not want to leave that piece there.",
+      "One less defender on the board.",
+      "That removes an important piece.",
+      "I have accepted the trade. Now the position matters.",
+      "The material count has changed.",
+      "I think this capture is worth the time.",
+      "That piece had run out of safe squares.",
+      "I was ready for that exchange.",
+      "A practical decision. Let us continue."
+    ],
+    "threatened": [
+      "You found a target. I need to respond.",
+      "That capture changes my plans.",
+      "I should have kept that piece safer.",
+      "You took the opportunity. Fair enough.",
+      "I will have to adjust my position.",
+      "That was a useful gain for you.",
+      "You spotted the loose piece.",
+      "I cannot ignore that loss.",
+      "I will need compensation elsewhere.",
+      "A good moment to simplify for you.",
+      "That was not the trade I wanted.",
+      "You made me reconsider the position.",
+      "I have to work with the new material balance.",
+      "You found the opening in my setup.",
+      "I should not leave pieces unattended."
+    ],
+    "check": [
+      "Check. Your king needs a safe square.",
+      "That puts the king under pressure.",
+      "The king has to answer first.",
+      "I wanted to make that threat count.",
+      "Check. Let us see the defence.",
+      "The forcing moves come first.",
+      "I found a direct question for your king.",
+      "That check changes the pace.",
+      "Your king is short on options.",
+      "I am asking the king to move or be defended.",
+      "The attack has reached the king.",
+      "A check is only useful if the follow-up works.",
+      "Now the king has to respond.",
+      "I will keep the pressure while it is there."
+    ],
+    "underCheck": [
+      "That is check. I need to find a safe response.",
+      "You made the king my immediate concern.",
+      "A forcing move. I will answer it carefully.",
+      "I cannot ignore the check.",
+      "You have the initiative for this moment.",
+      "The king comes first. I will deal with the rest after.",
+      "That changes the move order.",
+      "I need a precise defence here.",
+      "You found a way to make me react.",
+      "I will not pretend that check is harmless."
+    ],
+    "castle": [
+      "The king is safer there.",
+      "Time to bring the rook into play.",
+      "A little shelter for the king.",
+      "The back rank needed attention.",
+      "I wanted to connect the rooks.",
+      "That completes a useful part of development.",
+      "The king can step away from the centre now.",
+      "A practical castle. The game continues.",
+      "Safety first. I can attack later.",
+      "The rook belongs closer to the centre."
+    ],
+    "promotion": [
+      "A new queen changes everything.",
+      "That pawn made the whole journey.",
+      "Promotion. The position has a new problem.",
+      "The passed pawn could not be stopped.",
+      "That is a serious change in material.",
+      "A new piece joins the board.",
+      "The pawn has reached its destination.",
+      "Now the endgame has become something else."
+    ],
+    "reply": [
+      "I see the idea behind that move.",
+      "You are making me reconsider my setup.",
+      "That is a useful square for your piece.",
+      "I will keep an eye on that file.",
+      "You have made the position less comfortable.",
+      "I am not ready to dismiss that idea.",
+      "That move asks a good question.",
+      "I will need to be accurate from here.",
+      "You are building pressure on that side.",
+      "I noticed the change in your formation.",
+      "That may become important later.",
+      "I will not underestimate that move."
+    ],
+    "plan": [
+      "I am watching the open files.",
+      "The pawn structure will guide the next few moves.",
+      "I want to improve my worst-placed piece.",
+      "There is more than one plan here.",
+      "I am weighing the king side against the centre.",
+      "The diagonal may become important.",
+      "I want to keep the pieces coordinated.",
+      "The square in front of that pawn is interesting.",
+      "I am looking for a way to activate the rook.",
+      "A little patience may be useful here.",
+      "The position is asking for a long-term plan.",
+      "I am keeping an eye on the weak squares.",
+      "The next exchange could change the pawn structure.",
+      "I want to avoid giving you an easy target.",
+      "I am thinking about where the knights belong."
+    ],
+    "opening": [
+      "The opening is about to become a real middlegame.",
+      "Both sides are claiming space.",
+      "Development is nearly complete. Now the details matter.",
+      "The centre is taking shape.",
+      "I am keeping the king safe while developing.",
+      "The opening choices have given us an interesting structure.",
+      "We are moving beyond preparation now.",
+      "The pieces are finding their squares."
+    ],
+    "endgame": [
+      "There are fewer pieces now. Every tempo matters.",
+      "The king is a fighting piece in this phase.",
+      "Passed pawns deserve close attention.",
+      "I need to activate the king.",
+      "The rook activity may decide this ending.",
+      "The pawn structure is easier to read now.",
+      "A small tempo can be decisive in an endgame.",
+      "I will keep the opposition in mind."
+    ],
+    "win": [
+      "That is checkmate. Good game.",
+      "The position is decided. Thanks for playing.",
+      "I found the finish this time.",
+      "The king has no safe reply.",
+      "That was a hard-fought game.",
+      "The final position held together for me.",
+      "A good game. I will take this one.",
+      "The last move settled it."
+    ],
+    "lose": [
+      "Well played. You found the finish.",
+      "You converted the advantage. Good game.",
+      "That was a clean finish. I will learn from it.",
+      "You kept the pressure until the end.",
+      "I ran out of safe moves. Nicely done.",
+      "You earned that result.",
+      "The defence did not hold. Well played.",
+      "You found the move that mattered."
+    ],
+    "draw": [
+      "A draw. Neither side found enough.",
+      "That is a fair result.",
+      "The position has run out of winning chances.",
+      "We can call that a balanced game.",
+      "A hard game to separate.",
+      "The board says half a point each.",
+      "No winner this time. Good game.",
+      "We held the balance."
+    ],
+    "quiet": [
+      "I am still looking for the right moment.",
+      "Nothing needs to be forced yet.",
+      "I will keep the position steady.",
+      "There is a lot to consider before the next exchange.",
+      "The quiet moves matter too.",
+      "I am checking the squares around the king.",
+      "I do not want to hurry this position.",
+      "Let us see which side improves first."
+    ]
+  },
+  "board": {
+    "colors": {
+      "lightSquare": [
+        237,
+        214,
+        176
+      ],
+      "darkSquare": [
+        174,
+        125,
+        89
+      ],
+      "wood": [
+        86,
+        54,
+        36
+      ],
+      "woodInk": [
+        232,
+        206,
+        168
+      ],
+      "lastMove": [
+        225,
+        205,
+        60
+      ],
+      "selected": [
+        90,
+        150,
+        70
+      ],
+      "premove": [
+        214,
+        70,
+        60
+      ],
+      "markedSquare": [
+        235,
+        80,
+        60
+      ],
+      "arrow": [
+        255,
+        170,
+        0
+      ],
+      "checkGlow": [
+        230,
+        40,
+        30
+      ],
+      "legalMove": [
+        28,
+        40,
+        20
+      ],
+      "whitePieceText": [
+        255,
+        255,
+        255
+      ],
+      "blackPieceText": [
+        20,
+        20,
+        20
+      ],
+      "whitePieceStroke": [
+        20,
+        20,
+        20
+      ],
+      "blackPieceStroke": [
+        255,
+        255,
+        255
+      ]
+    },
+    "highlightAlpha": {
+      "lastMove": 0.5,
+      "selected": 0.3,
+      "premove": 0.2,
+      "mark": 0.18
+    }
+  },
+  "copy": {
+    "credits": "Pieces: Colin Burnett (CC BY-SA 3.0). Sounds: Enigmahack / Lichess sound set. Bot portraits: DiceBear Personas.",
+    "loadTitle": "Load Harmonia Chess?",
+    "loadMessage": "This downloads the separate chess rules module, bot engine, and chess presentation data. Piece images, sounds, portraits, and bot dialogue are loaded from the presentation package. Only run source files you trust.",
+    "statusReady": "Ready"
+  }
+}
