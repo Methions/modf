@@ -1,0 +1,1553 @@
+--[[
+    GUNFIGHT UI
+    Standalone reusable Luau UI library.
+    Original UI layout, components, transitions and locally generated sound cues.
+    Does not use Gunfight's built-in UI assets or game UI sound IDs.
+]]
+
+local Library = {
+    Version = "4.0.0",
+    Theme = {
+        Background = Color3.fromRGB(13, 14, 17),
+        Surface = Color3.fromRGB(20, 22, 26),
+        Surface2 = Color3.fromRGB(27, 29, 34),
+        Surface3 = Color3.fromRGB(35, 38, 44),
+        Border = Color3.fromRGB(61, 64, 71),
+        Text = Color3.fromRGB(242, 243, 246),
+        Muted = Color3.fromRGB(145, 149, 158),
+        Soft = Color3.fromRGB(198, 201, 207),
+        Accent = Color3.fromRGB(235, 237, 240),
+        Good = Color3.fromRGB(143, 190, 157),
+        Bad = Color3.fromRGB(211, 139, 139),
+    },
+}
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local Lighting = game:GetService("Lighting")
+local LocalPlayer = Players.LocalPlayer
+
+local T = Library.Theme
+
+local function make(className, properties, parent)
+    local object = Instance.new(className)
+    for key, value in pairs(properties or {}) do
+        if key == "Font" and (value == Enum.Font.Gotham or value == Enum.Font.GothamBold) then
+            object.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json",
+                value == Enum.Font.GothamBold and Enum.FontWeight.Bold or Enum.FontWeight.Regular)
+        else
+            object[key] = value
+        end
+    end
+    if parent then
+        object.Parent = parent
+    end
+    return object
+end
+
+-- Square corners everywhere, like the game.
+local function round() end
+
+local function stroke(parent, color, transparency, thickness)
+    return make("UIStroke", {
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Color = color or T.Border,
+        Transparency = transparency or 0,
+        Thickness = thickness or 1,
+    }, parent)
+end
+
+local function tween(object, duration, properties, style)
+    local info = TweenInfo.new(duration or 0.16, style or Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+    local animation = TweenService:Create(object, info, properties)
+    animation:Play()
+    return animation
+end
+
+-- Icons are drawn from Frames, so they need no asset ids. An "rbx..." string also works.
+local ICONS = {
+    -- {x, y, w, h, rotation, round}  on a 20x20 grid;  "o" = ring
+    user = {{6,1,8,8,0,4},{3,11,14,8,0,4}},
+    gear = {{"o",10,10,10,4},{8,0,4,4},{8,16,4,4},{0,8,4,4},{16,8,4,4},{3,3,4,4,45},{13,3,4,4,45},{3,13,4,4,45},{13,13,4,4,45}},
+    sliders = {{3,1,2,18},{9,1,2,18},{15,1,2,18},{1,12,6,3},{7,4,6,3},{13,10,6,3}},
+    keybinds = {{2,2,7,7,0,4},{11,4,8,2,45},{11,4,8,2,-45},{2,11,7,7},{11,11,8,8,0,1}},
+    eye = {{1,5,18,10,0,5},{7,7,6,6,0,3,true}},
+    speaker = {{1,7,5,6},{5,4,4,12},{12,7,2,6,0,1},{16,4,2,12,0,1}},
+    crosshair = {{"o",10,10,14,2},{9,0,2,6},{9,14,2,6},{0,9,6,2},{14,9,6,2},{8,8,4,4,0,2}},
+    search = {{"o",8,8,12,3},{11,14,9,3,45}},
+    stats = {{2,9,4,10},{8,2,4,17},{14,12,4,7}},
+    trophy = {{5,1,10,10,0,3},{1,3,4,5,0,2},{15,3,4,5,0,2},{9,11,2,5},{5,16,10,3}},
+    clock = {{"o",10,10,16,2},{9,5,2,6},{9,9,6,2}},
+    down = {{2,8,10,3,45},{8,8,10,3,-45}},
+    up = {{2,9,10,3,-45},{8,9,10,3,45}},
+    close = {{1,8,18,4,45},{1,8,18,4,-45}},
+}
+
+local function icon(parent, name, size, color, position, z)
+    size, color = size or 20, color or T.Text
+    if type(name) == "string" and name:sub(1, 3) == "rbx" then
+        return make("ImageLabel", { Image = name, ImageColor3 = color, BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(size, size), Position = position, ZIndex = z or 3 }, parent)
+    end
+    local holder = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size),
+        Position = position, ZIndex = z or 3 }, parent)
+    local k = size / 20
+    for _, p in ipairs(ICONS[name] or ICONS.gear) do
+        if p[1] == "o" then
+            local d, w = p[4] * k, p[5] * k
+            local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(p[2] * k, p[3] * k), Size = UDim2.fromOffset(d - w, d - w), ZIndex = z or 3 }, holder)
+            make("UICorner", { CornerRadius = UDim.new(1, 0) }, ring)
+            make("UIStroke", { Color = color, Thickness = w }, ring)
+        else
+            local bar = make("Frame", { BorderSizePixel = 0, BackgroundColor3 = p[7] and T.Background or color,
+                Position = UDim2.fromOffset(p[1] * k, p[2] * k), Size = UDim2.fromOffset(p[3] * k, p[4] * k),
+                Rotation = p[5] or 0, ZIndex = z or 3 }, holder)
+            if p[6] then make("UICorner", { CornerRadius = UDim.new(0, p[6] * k) }, bar) end
+        end
+    end
+    return holder
+end
+
+local function gradient(object, top, bottom)
+    object.BackgroundColor3 = Color3.new(1, 1, 1)
+    object.BorderSizePixel = 0
+    return make("UIGradient", { Color = ColorSequence.new(top, bottom), Rotation = 90 }, object)
+end
+
+-- Fine horizontal lines: the "fabric" texture on every panel.
+local function scanlines(object, height)
+    for y = 2, height - 2, 3 do
+        make("Frame", { Name = "Scan", Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 1),
+            BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.965, BorderSizePixel = 0,
+            ZIndex = object.ZIndex }, object)
+    end
+end
+
+-- Panel + hover look: lighter gradient and a white frame that snaps in around it.
+local function settingsSurface(object, selected)
+    local shade = gradient(object, Color3.new(), Color3.new())
+    object.BackgroundTransparency = 0.08
+    stroke(object, Color3.fromRGB(70, 72, 86), 0.1, 2)
+    local height = object.Size.Y.Offset
+    scanlines(object, height > 0 and height or 72)
+    local focus = make("Frame", { Name = "Focus", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 16, 1, 16), ZIndex = object.ZIndex }, object)
+    local ring = stroke(focus, Color3.new(1, 1, 1), 1, 2)
+    local function set(on)
+        shade.Color = on and ColorSequence.new(Color3.fromRGB(98, 100, 114), Color3.fromRGB(34, 35, 44))
+            or ColorSequence.new(Color3.fromRGB(46, 47, 56), Color3.fromRGB(23, 23, 29))
+        tween(ring, 0.12, { Transparency = on and 0 or 1 })
+        tween(focus, 0.16, { Size = on and UDim2.new(1, 8, 1, 8) or UDim2.new(1, 16, 1, 16) })
+    end
+    set(selected == true)
+    return set
+end
+
+local function settingsHeader(object)
+    gradient(object, Color3.fromRGB(30, 31, 42), Color3.fromRGB(8, 8, 13))
+    object.BackgroundTransparency = 0.04
+    local height = object.Size.Y.Offset
+    scanlines(object, height > 0 and height or 56)
+end
+
+local function text(parent, value, size, color, bold, xAlign)
+    return make("TextLabel", {
+        BackgroundTransparency = 1,
+        Text = tostring(value or ""),
+        TextColor3 = color or T.Text,
+        TextSize = math.max(size or 13, 11),
+        Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham,
+        TextXAlignment = xAlign or Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = parent.ZIndex,
+    }, parent)
+end
+
+-- The dark slot used for keybinds, dropdowns, buttons and inputs.
+local stacked = setmetatable({}, { __mode = "k" })
+
+local function slot(parent, className, width, height, right, label)
+    local object = make(className, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -(right or 16), 0.5, 0),
+        Size = UDim2.fromOffset(width, height or 44), BackgroundColor3 = Color3.fromRGB(13, 13, 19),
+        BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = parent.ZIndex }, parent)
+    if stacked[parent] then
+        object.AnchorPoint, object.Position = Vector2.new(0, 1), UDim2.new(0, 16, 1, -14)
+        object.Size = UDim2.new(1, -32, 0, 40)
+    end
+    local edge = stroke(object, Color3.fromRGB(62, 64, 78), 0, 1)
+    if className ~= "Frame" then
+        object.Text, object.TextColor3, object.TextSize = label or "", T.Text, 13
+        object.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.Bold)
+        if className == "TextButton" then object.AutoButtonColor = false end
+        object.MouseEnter:Connect(function() tween(edge, 0.1, { Color = Color3.new(1, 1, 1) }) end)
+        object.MouseLeave:Connect(function() tween(edge, 0.1, { Color = Color3.fromRGB(62, 64, 78) }) end)
+    end
+    return object
+end
+
+local function envFunction(name)
+    local fn
+    pcall(function()
+        if type(getgenv) == "function" then
+            local env = getgenv()
+            if type(env) == "table" then
+                fn = env[name]
+            end
+        end
+    end)
+    if type(fn) ~= "function" then
+        pcall(function() fn = _G[name] end)
+    end
+    return fn
+end
+
+local SoundData = {
+    hover = "UklGRgQEAABXQVZFZm10IBAAAAABAAEAIlYAACJWAAABAAgAZGF0YeADAACAgIKDhISDgH16d3Z3en+Fi4+Rj4qDenJsaWtxe4aRmZ2bk4h6bGJdX2h1hZWhpqSbjXxtYVtcZHGCkZ6kpJ2QgHFkXVxjb36OmqKjnpOEdGdfXWJse4qXoKKflYd4a2FeYWp3hpSdoZ+XinxuZF9haXWDkJugn5iNf3FnYWFncoCNmJ6emY+CdWpjYmdwfYqVnJ6akYV4bWVjZm56h5KanZqTh3tvZ2RmbXeEj5icmpSKfnJpZWZrdYGMlZqalYyBdWxnZmtzfomTmZqWjoN4bmhnanF8h5CXmZaPhXtxamdqcHmEjpWYlpGIfXNsaGpvd4KLk5eWkomAdm5qam52f4mRlpaSi4J4cGtqbXR9h4+UlpONhHpybWttc3uEjZOVk46GfXRubG1yeYKLkZSTj4d/dnBtbXF4gImPk5OPiYF4cm5tcHZ+h42Sk5CKg3pzb25wdX2FjJCSkIuEfHVwbnB0e4OKj5GQjIZ+d3JvcHN6gYiOkZCNh4B5c3Bwc3h/hoyQkI2IgXp1cXByd36Fi4+QjomDfHZycXJ2fIOJjY+OioR+eHNxcnZ7gYiMjo6Lhn95dHJydXqAhouOjouHgXt2c3J1eX+Fio2OjIiCfHd0c3R4fYOIjI2MiIN+eHVzdHd8goeLjYyJhH96dnR0d3uBhoqMjImFgHt3dHR2en+EiYuMioaBfHh1dHZ6foOIiouKh4J9eXZ1dnl9goaKi4qHg396d3V2eHyBhYmKioiEgHt4dnZ4e4CEiIqKiIWBfHl2dnh7f4OHiYqIhoJ9end2d3p+goaJiYmGgn57eHd3en2BhYiJiYeDf3x5d3d5fICEh4mJh4SAfHl4d3l8f4OGiIiHhYF9enh4eXt/goWIiIeFgn57eXh5e36BhYeIh4WCf3x5eHl6fYGEhoiHhoOAfXp5eXp9gIOGh4eGhIF9e3l5enx/goWHh4aEgX57enl6fH6BhIaHhoWCf3x6eXp7foGEhoeGhYKAfXt6ent9gIOFhoaFg4B9e3p6e31/goSGhoWDgX58enp7fH+ChIWGhYSBf3x7ent8foGDhYaFhIJ/fXt6e3x+gIOEhYWEgoB+fHt7fH2AgoSFhYSDgH58e3t8fX+ChIWFhYOBf317e3t9f4GDhIWFg4F/fXx7e31+gIKEhYWEgoB+fHt7fH6AgoSFhYSCgH59fHt8foCCg4SEhIKBf318fHx9f4GDhISEg4F/fXx8fH1/gYKEhISDgYB+fXx8fX6AgoOEhIOCgH59fHx9foCBg4SEg4KAf318fH1+f4GCg4SDgoF/fn18fX5/gYKDhIOCgYB+fQ==",
+    click = "UklGRpkGAABXQVZFZm10IBAAAAABAAEAIlYAACJWAAABAAgAZGF0YXUGAACAgIGChIaHiImIh4WDgH16d3VzcnJyc3R2d3l7fH5/gYSGio2Slpmdn5+em5WNhHlvZFtUT05PU1pkb3uIlJ6mrK+vraegmI6FfHRuaWZlZWZoam1wcnR3eXt+gYWJjpKXnJ+hoqGdmJGIfnRpYFlTUVFUWmJsd4OOmKCnqquppaCYkIiAeXNua2lpaWpsbW9xcnR2eHp9gYWKj5WZnqCioZ+alIuCeG5lXVdUU1VaYWp0fomTm6Glp6ajn5mSi4R9eHNwbm1tbW5ub3BxcnN1d3p9goeMkpecn6Ghn5yWjoZ8c2piXFhWV1pgaHF7hI6WnKCio6GdmJOMhoF8eHRycXBwcHBwcHFxcnN0d3p/hImPlJmdoKGgnZiRiYB3bmZgW1lZXGBnb3iBiZGXnJ6fnpuXk46IhH97eHZ0c3NycnFxcHBwcXJ1eHyAhoyRl5ueoJ+dmZOMg3tyamRfXFxdYWZtdX2FjJKXmpubmZaTjoqGgn98enh3dnV0c3JxcHBwcXJ1eX6DiY6UmZyen52alY6GfnZuaGNgXl9iZ2xze4KJjpOWmJiXlZKOi4eEgX99e3p4d3Z0c3Fwb29wcXN3e4CGjJGWmp2dnZqWkImBenJsZ2NhYWNnbHJ4f4WLj5KUlZSTkY6LiYaDgX9+fHt5eHZ0cnFvb29wcnV5foOJjpOYm5ycmpaRi4R9dm9qZmRkZWhscXd9goeMj5GSkpGQjouJh4WDgoB/fXx6eHZ0cnBvbm9wc3d7gYaMkZWZmpuZl5KNhoB5c25qZ2ZnaWxxdXuAhIiMjo+Pj46Ni4qIhoWEgoGAfnx6d3VzcW9ubnBydXl+hImOk5aZmZmWk46Ignx2cW1qaWlqbXB1eX6ChomLjI2NjYyLioiHhoWEg4KAfnx5d3RycG9ub3F0eHyBh4yQlJeYmJaTj4qEfnl0cG1ra2xucXR4fICDhoiKi4uLioqJiYiHh4aFg4KAfnt4dXNxb29vcHN2en+EiY6SlZaWlZOPi4aBe3dzcG5tbW9xdHd7foGEhoeIiYmJiYmIiIiHh4aFhIJ/fXp3dHJwb29wcnV5fYKHi4+SlJWUk5CMh4J+eXVycG9vcHJ0d3p9gIKEhYaHh4iIiIiIiIiIh4aFg4F+e3h2c3Fwb3BydHh8gIWJjZCSlJOSkIyIhIB7eHVycXFxc3V3eXx+gIKDhIWGhoeHh4iIiIiIh4aFgoB9end0cnFwcHF0d3p+g4eLjpGSkpGPjImFgX16d3Vzc3N0dXd5e31/gIKDhISFhYaHh4iIiYmIh4aEgX58eXZzcnFwcXN2eX2BhYmMj5CRkI+MioaDf3x5d3V1dHV2d3l7fH5/gIGCg4OEhYaHiIiJiYmIh4WDgH16d3VzcXFyc3V4fICDh4qNj4+PjoyKh4SAfXt5d3Z2dnd4eXp8fX5/gIGBgoOEhYaHiImJiYiHhoSBfnt5dnRycnJzdXh7foKFiIuNjo6NjIqHhIJ/fHp5eHd3eHh5ent8fX5/f4CBgoOEhYaHiImJiYiHhYKAfXp3dXRzc3N1d3p9gISHiYuMjYyLioeFg4B+fHp5eXl5eXp7e3x9fX5+f4CBgoOEhoeIiYmJiIeGg4F+e3l2dXRzdHV3eXx/goWIiouMi4uJiIWDgX99fHt6enp6ent7fHx9fX5+f4CBgoOFhoeIiYmJiIaEgn99enh2dXR0dXd5e36BhIaIiYqKiomHhoSCgH59fHt7e3t7e3t8fHx8fX1+f4CBg4SFh4iJiYmIh4WDgH57eXd2dXV1d3h7fYCChYeIiYmJiIeGhIOBf359fXx8fHx8fHx8fHx8fX1+f4CCg4WGh4iJiYiHhoSBf3x6eHd2dXZ3eHp9f4GEhYeIiIiIh4aEg4KAf35+fX19fHx8fHx8fHx8fX1+f4GChIWHiIiJiIeGhIKAfXt5eHd2dnd4enx+gIKEhoeHh4eGhYSDgoGAf39+fn19fX18fHx8fHx8fX5/gIKDhYaHiIiIh4aFg4F+fHp5eHd3eHh6fH6AgYOEhoaGhoaFhIOCgoGAf39+fn59fX18fHx7e3x8fX5/gYKEhYaHiIiHhoWDgX99e3p5eHh4eXp7fX+BgoOFhYaGhYWEg4OCgYGAgH9/fn5+fX18fHt7e3x9fX+AgoOFhoeHiIeHhYSCgH58e3p5eHl5ent9foCBg4SEhYWFhISDg4KCgYE=",
+    open = "UklGRsgOAABXQVZFZm10IBAAAAABAAEAIlYAACJWAAABAAgAZGF0YaQOAACAgICBgoKDg4SEhISDgoGAf359fHx7e3t7fHx8fX1+fn5+fn5+f39/gICBgYKCgoKDg4ODg4OEhIaHiIqLjY2NjYuJhYF8dnFrZmFeXFxdYGVsc3yFjpaepKirq6qmopyVjoZ/eXRvbGppaWpsbW9xc3R1d3h5ent9foCCg4WGh4iIiIiHhoWFhYWHiYyPkpWYmpuamJSOhn50amBWTkhEQ0VKUltndIKPnKewt7u8u7exqaGXjYR8dG5qZ2VkZGZnaWttb3FzdXZ4en1/gYSGiImKi4uKiYeGhIODg4OFiIuOkpWYmZqYlpGKgnlwZlxUTUlGR0pQWWNvfImVoaqyt7m5t7KspJuSiYB5cm1pZ2VlZWZnaWpsbnBydXd6fH+ChYiKjI2NjYyLiYeEg4GAgYKEh4qOkZSXmJiWk42GfnVsYlpTTUpJS1BXYGt3g4+apK2ytre2sq2mnpaNhX13cWxpZ2VlZWZnaGpsbnBydXh8f4KGiYyOj5CPjo2KiIWCgH9+f4CDhoqNkZSWl5aUkIqDenFoYFhSTkxNUFZeZ3J+iZSep66ytLSyraihmZGJgnt1cGxpZ2VlZWVmZ2lrbXBzd3p+goaKjY+RkpKRj4yJhoOAfn19fn+ChoqNkZSVlpSRjIZ/dm5lXVdST09RVVxkbnmEj5mhqa6xsrCtqaOclY2Gf3l0b2tpZ2VlZGVmZ2lrbnF1eX2BhoqNkJOUlJORj4uIhIF+fHt7fX+ChoqOkZOUlJKOiYJ7c2pjXFdTUlNWW2JrdX+Jk5yjqa2vrqyppJ6XkYqDfXdzbmtoZmVkZGRlZ2lrbnJ2e4CFiY2RlJWWlZSRjoqGgn58enp6fH+ChoqOkZOTko+LhX93b2hhW1dVVVdbYWlxe4WOl56kqausq6ikn5qTjYeBe3ZybmtoZmVkY2RlZmlscHR5foOIjZGUlpeXlpOQjIiDf3x6eHh6fH+Dh4qOkJKRkIyIgnt0bWZgXFlYWVxhZ293gImSmaCkqKmpp6Sgm5aQioR/enVxbWpnZWRjY2NlZ2ptcnd8gYeMkZSXmZmYlZKOioWBfXp4d3h5fH+Dh4uOkJCQjYqFf3hxa2VgXFtbXWFmbXV9hY2Vm6CkpqempKCcmJKNiIJ9eHRwbWlnZWNiYmNlZ2tvdHp/hYuQlJeZmpmYlZGMh4N+e3h2dnd5fICEiIuNj4+Ni4eBe3VvaWRgXl1fYWZrcnqBiZCXnKCjpKSioJ2ZlI+LhoF8d3NvbGlmZGNiYmNmaW1yd32DiY6Tl5qbm5mXk4+KhYB8eXZ1dnd6fYGEiIuNjo2LiIR+eXNtaGRiYGFjZmtxd36FjJKYnJ+hoaGfnZmWkY2IhH97dnJua2hlY2JiYmRnam90eoCHjZKWmZucm5mVkYyHgn16d3V1dnh6foGFiIuMjIuJhYF8dnFsaGVjY2Rna3B1fIKJjpSYm56fn56cmpaTj4uHgn55dXFtamdkYmJiY2VobXJ4foSKkJWZm5ycmpeTj4mEf3t4dXR1dnh7f4KFiIqLiomGg355dHBsaWdmZmhrb3R6gIWLkJSYmpycnJuZl5SQjYmFgX14dHBsaWZjYmFiZGZqb3V7goiOk5ibnJ2cmZWRjIeBfXl2dHR1dnl8f4OGiImJiYeEgHx3c29samhoamxvc3h9g4iNkZSXmZqamZiXlJKOi4eEf3t3c29rZ2VjYmJjZWhtcnh/hYyRlpqcnZ2bl5OOiYR/e3d1dHR1d3p9gIOFh4iIh4SBfnp2cm9ta2trbXBzd3yBhYqOkZSWl5iYl5aUkpCNioaCfnp2cW1qZmRiYmJkZ2twdnyDiY+UmJudnZyZlZGLhoF8eXZ0c3R1eHt+gIOFhoeGhYJ/fHl1cnBubW1vcXN3e3+Dh4uOkZOUlZaWlZSSkI6LiIWBfXl0cGxoZWNiYmNlaW5zeYCGjJKXmpydnJqXk46Jg396d3V0c3R2eXt+gYOFhYWEg4B+e3h1c3FwcHBydHd6foGFiIuOkJKTlJSUk5KQj4yKh4N/e3dzb2tnZWNiY2RnbHF2fYOKkJWZnJ2dm5iVkIuGgXx5dnRzdHV3eXx/gYOEhISDgX98end1c3JycnN1d3p9gIOGiYuNj5CRkpKSkZCPjYuJhYJ+enZxbWlmZGNjZGZqbnR6gYeNkpeanJ2cmpaSjYiDf3t3dXR0dHZ4enx/gYKDg4KBgH57eXd2dXR0dXZ4en1/goSHiYuNjo+QkJCQkI+OjIqHhIF9eHRwbGhmZGNkZWhtcnd+hIqQlZmbnJyamJSPi4aBfXl2dHR0dXZ4e31/gIGCgoGAfn17eXh3dnZ3d3l7fX+Bg4WHiYqMjY6Oj4+Pj46Ni4mGg397d3JuamdlZGRlZ2twdXuBiI2Sl5qbnJuZlZGNiIN/e3h2dHR0dXd5e31/gIGBgYB/fXx7eXl4eHh5ent9f4CChIaHiImKi4yNjY6Ojo2MioiFgX55dXFtaWdlZGVnam5zeH+Fi5CUmJqbm5mWk4+KhYF9eXd1dHR1dnh5e31+f4CAf39+fXx7enp6enp7fH5/gIKDhIWGh4iJiouMjI2NjYyLiYaDgHx4c29saWZlZWZpbHF2fIKIjZKWmZqamZeUkIyHg397eHZ1dHV1d3h6e31+fn9/f359fXx8e3t7fH19fn+AgYKDhIWGh4eIiYqLjIyMjIuKiIWCfnp2cm5raGdmZ2hrb3R6f4WLkJSXmZqZmJWSjomFgX16eHZ1dXV2d3h6e3x9fn5+fn59fX18fX19fn9/gIGCgoODhISFhoaHiImKi4uMi4qJh4SAfXl0cW1qaGdnaGtucnd9goiNkpWXmZmYlpOPi4eDf3x5d3Z1dXV2d3l6e3x9fX19fX19fX1+fn9/gICBgYKCg4ODg4SEhYaHiImKiouLiomIhYJ/e3dzb2xqaGhoam1xdXuAhYuPk5aXmJiWlJCNiYWBfnt5d3Z1dXZ3eHl6e3t8fH19fX5+fn9/gICBgYKCgoODg4KCg4ODhIWGh4iJioqKioiGhIF9eXVybmxqaWlqbHB0eX6DiI2RlJaXl5aUkY6Lh4OAfXp4d3Z2dnZ3eHh5ent7fH19fX5/f4CBgYKCg4ODg4ODgoKCgoKDg4SFh4iJioqKiYeFgn98eHRxbmtqampsb3N3fIGGio6SlJaWlpSSj4yIhYJ+fHl4d3Z2dnZ3eHh5enp7fHx9fn+AgIGCg4OEhISEg4OCgoGBgYGCg4SFhoiJiYmJiIaEgX56dnNwbWxra2xucnV6foOIjJCSlJWVlJKQjYqHg4B9e3l4d3Z2dnZ3d3h5eXp7fH1+f4CBgoOEhIWFhYSEg4KCgYCAgIGBgoSFhoiIiYmIh4WCf3x5dXJvbWxsbW5xdHh9gYaKjZCTlJSUkpCOi4iFgn99enl4d3Z2dnZ3d3h4eXp7fH1+gIGCg4SFhoaGhYWEg4KBgIB/gICBgoSFhoeIiIiHhoSBfnt3dHFvbm1tbnBzd3t/g4iLjpGSk5OSkY+MiYaDgX58enl3d3Z2dnZ3d3h4eXp7fX5/gYKEhYaGh4eGhYWDgoGAf39/f4CBgoSFhoeIiIeGhYJ/fHl2c3Fvbm5vcHN2eX2BhYmMj5GSkpKRj42KiIWCgH17enh3d3Z2dnZ2d3d4eXp8fX+AgoSFhoeHh4eGhYSDgoB/f35+f4CBgoSFhoeHh4eFg4F+e3h1c3Fwb29wcnV4fICDh4qNj5CRkZCPjYuJhoSBf317enh3d3Z2dnZ2d3d4ent8foCCg4WGh4iIiIeGhYSCgX9+fn5+f4CBgoSFhoeHh4aEgoB9end1c3FwcHFydXd7foKFiIuNj5CQkI+NjImHhYKAfnx7eXh3dnZ2dXZ2d3d5enx9f4GDhYaHiImJiIeGhIOBgH9+fX1+foCBgoSFhoaGhoWDgX58eXZ0c3JxcnN0d3p9gIOHiYyNj4+Pjo2MioiGhIKAfnx6eXh3dnZ1dXV2d3h5e31/gYOEhoeIiYmJiIeFhIKAf359fX1+f4CBg4SFhoaGhYSCf317eHZ0c3Jyc3R2eXx/goWIioyNjo6OjYyKiYeFg4F/fXx6eXh3dnV1dXV2d3h6fH6AgoSGh4mJiomJiIaEg4F/fn19fH1+f4CBg4SFhYWFhIKBfnx6eHZ0dHN0dXZ4e36Bg4aIioyNjY2NjIuJh4aEgoB+fXt6eXd2dnV1dXV2d3l7fX+Bg4WHiImKiomIh4WEgoB+fXx8fH1+f4CCg4SFhYWEg4F/fXt5d3Z1dHR1dnh6fX+ChIeJiouMjIyLi4mIhoWDgYB+fHt5eHd2dXV1dXZ3eHp8foCChYeIiYqKiomIhoSDgX9+fXx8fH1+f4GCg4SEhISDgoB+fHt5d3Z1dXZ3eHp8foGDhYeJiouLi4uKiYiHhoSCgX9+fHt5eHd2dXV1dXZ3eXt9f4KEhoiJioqKiomHhYOCgH59fHx8fH1+f4GCg4SEhIOCgX9+fHp5d3d2dnd4enx+gIKEhoeJioqKioqJiIeGhYOCgH99fHp5d3Z1dXV1dnd4enx+gYOFh4mKiouKiYiGhIKBf318fHx8fH1/gIGCg4ODg4KBgH59e3p5eHd3eHl6e31/gYOFhoeIiYmKiYmIh4aFhIOBgH59e3p4d3Z1dXV1dnd5e32AgoSGiImKi4qKiYeFg4GAfn18e3x8fX5/gIGCg4ODgoKBf358e3p5eHh4eXp7fX6AgoSFhoeIiYmJiIiHh4aFg4KBf358e3l4d3Z1dXV2d3h6fH+Bg4aHiYqLi4qJiIaEgoB/fXx8e3x8fX5/gIGCgoKCgoGAf318e3p5eXl6ent9foCBg4SFhoeHiIiIiIeHhoWEg4KAf318enl3dnV1dXV2eHl7fYCChYeIioqLioqIh4WDgX9+fXx7e3x8fX5/gIGCgoKCgYB/fn18e3p6enp7fH1+f4CCg4SFhoaHh4eHh4eGhYWEgoGAfn17enh3dnV1dXZ3eHp9f4GEhoiJ",
+    success = "UklGRl4RAABXQVZFZm10IBAAAAABAAEAIlYAACJWAAABAAgAZGF0YToRAACAgICBgYKCgoOCgoKBgIB/fn59fX18fHx8fHx8fX5/gIKEhYaHh4eGhYOBf359fHx9foCBg4SEhIOBf3x5d3V0c3R2eHt+goWHiouMjY6Ojo6NjYuKh4SAenVvaWRhX19hZmx1foeRmZ+jpaWinpiRioN9eHRxb21sbGtra2tsbnF2e4GHjZOXmpualpKMhn96dnR1dnp+g4eLjIyJhX94cGplYWBiZmtyeoKJkJWZnJ2enp6dnJqYlZCJgXhtYlhPSEVFSFBbaXmJmKaxuLu7t7CnnJKHfnZwa2hmZGNjY2NjZWhrcXd/h4+WnKChoJyXkIiBenZzcnR4fYKHi42Ni4aAeXFqZGFfYGRpcHiAiI6UmJqcnZ2dnJuamJWQioN6cGZcU0xHRklQWmd1hZSirbW5ubawqJ6TiYB4cm1qZ2ZlZGRkZGVoa3B2fYWNlJqeoJ+cl5GKgnx3dHN0d3yBhoqNjYuHgntzbGdiYWFkaW93foaMkpaZm5ycnJuamZeVkYuFfHNpX1ZPSkhKUFllc4GQnqmxtre1sKiflYuCenRva2lnZmVlZWVmaGtwdXyDipKYnJ6enJiSi4R9eHVzdHd7gIWJjI2LiIN8dW9pZGJiZGhudX2EipCUl5mam5uampmXlZGMhn52bGJaUk1LTFBYY3B+jJqlrrO1tK+ooJaNhHx1cGxqaGdmZmZmZ2hrb3R6gYiPlZqdnZyYk4yFf3l2dHR2en+EiIuMi4mEfndxa2ZjY2VobnR7gomOk5aYmZqamZmYl5SRjYeAeG9mXVVQTU1RWGFte4mWoaqws7KvqaGYjoZ+d3Jua2loZ2dnZ2dpa29zeYCHjZOYm5ybmJONh4B7d3V0dnl+goeKjIuJhX95c21oZWRlaG1zeoGHjZGVl5iZmZmYl5aUkY6IgnpyaWBYU09PUVdga3iFkp6nrrGxrqmhmZCHf3lzb2xraWhoaGhoaWtvc3h+hYuRlpqbm5iUjoiCfHh1dXZ5fYGGiYuLiYaBe3VvamZlZmhtcnl/hYuQk5aXmJiYl5eWlJKOiYN8dGtjW1VRUFJXX2p2go+apKuvr62oopqRiYF6dXFubGppaWlpaWpsbnJ3fYOKkJWYmpqYlI+Jg315dnV2eHyAhIiKi4qHgnx2cGtoZmZobHF3foSJjpKUlpeXl5eWlZSRjoqFfnZuZl5YVFJTV15oc3+Ml6GorK6sqKKbkoqDfHZyb21rampqaWpqbG5ydnyCiI6Tl5mZmJSQioR/end2dnh7f4OHiYqKh4N+eHJtaWdnaWxxdnyCiI2Qk5WWlpaWlZSTkY+LhoB4cWlhW1ZUVFheZ3F9iZSepaqsq6iim5SMhH14c3BubGtrampqa2xucXZ7gIaMkZWYmJeUkIuFgHt4dnZ4e36ChomKioiEf3p0b2tpaGlscHV7gYeLj5KUlZWVlZWUk5GPi4eBenNrZF1ZVlZYXmVveoaRmqKoqqqnopyVjYZ/eXVxb21sbGtra2xtb3F1en+Fio+UlpiXlJGMhoF8eXd2eHp+gYWIiYmIhYB7dnFtamlpbHB1eoCFio6Rk5SUlZSUk5KRj4yIgnx1bmZgW1hXWV5lbniDjpifpaipp6KclY6HgHt2c3BubW1sbGxsbW9xdXl+g4mOkpWXlpSRjIeCfXp3d3h6fYGEh4mJiIWBfHdybmtqamxvdHl/hImMj5KTlJSUk5OSkY+MiIR+d3BpYl1aWVpeZGx2gIuVnaOmp6ainZaPiIJ8d3Rxb25tbW1tbW5vcXR4fYKHjJGUlpaUkY2Ig357eHd4eXyAg4aIiYiGgn55dHBsa2tsb3N4fYOHi46RkpOTk5OSkpCPjImFf3lya2VgXFpbXmNrdH6IkpqgpKalop2XkImDfXl1cnBvbm5tbW1ub3F0d3yBhouPkpSVlJGNiYR/fHl3eHl8f4KFiImIhoN/enVxbmxrbG9zd3yBhoqNkJGSkpKSkpGQj4yJhYB7dG5nYl5cXF5janJ8ho+XnqKkpKGdl5GLhH96dnNxcG9vbm5ub29xdHd7gISJjpGTlJORjoqFgHx6eHh5e36ChYeIiIeEgHt3cm9tbG1vcnd7gIWJjI+QkZKSkZGRkI6NioaCfHZwamRgXV1fY2lxeoONlZygo6OhnZiSjIWAe3d0cnFwb29vb29wcXN2en+DiIyQkpOTkY6KhoF9enh4eXt+gYSGiIiHhIF9eHRwbm1tb3J2en+EiIuNj5CRkZGRkI+OjYqHg354cmxmYl9eX2NocHiBipKZnqGioJ2Yk42HgXx4dXNycXBwb29wcHFzdnp+goeLj5GTk5GOi4eCfnt5eHl7fYCDhoeIh4WCfnl1cm9ubm9ydXp+g4eKjY6QkJCQkJCPjo2Kh4R/eXRuaGRhX2BjaG93f4iQl5yfoaCdmJONiIJ9eXZ0cnFxcHBwcHFyc3Z5fYGFio2QkpKRj4uHg398enl5en1/goWHh4eFgn97dnNwbm5vcnV5fYKFiYyNj4+QkJCPj46MioiEgHt1cGpmYmFhY2hudX2GjpWanp+fnJmUjomDfnp3dXNycXFxcXFxcnN2eHyAhIiMj5GRkY+MiISAfXp5eXp8f4KEhoeHhYOAfHh0cW9vcHJ1eHyBhIiLjY6Pj4+Pj46NjIuIhYF8d3FsaGRiYmRnbXR8hIyTmJyenpyZlI+JhH97eHZ0c3JycXFxcXJzdXh7f4OHi46QkZCPjIiFgX17eXl6fH6BhIaHh4aDgH15dXJwb3BydHh8gIOHioyNjo+Pjo6OjYyLiIaCfXhzbmlmY2NkZ2xzeoKJkJaanZ2cmZSQioWAfHl3dXRzcnJycnJzdHV4e36ChoqNj5CQj4yJhYJ+fHp5ent+gIOFhoeGhIF+enZzcXBwcnR3e3+DhomLjI2Ojo6OjY2Mi4mGg396dXBrZ2VkZWdscnmAh46UmZucm5iVkIuGgX16d3Z0c3NycnJyc3R1d3p+gYWJjI6Pj46MiYaCf3x6enp7fYCChIaGhoSCfnt3dHJxcXJ0d3p+goWIioyNjY6NjY2MjIuJhoOAe3ZybWlmZWVoa3F3foaMkpeam5qYlZGMh4J+e3h2dXRzc3Nzc3N0dXd6fYCEh4uNj4+OjIqGg4B9e3p6e31/goSFhoaFgn98eXVzcnFydHZ6fYGEh4mLjI2NjY2NjIuKiYeEgHx4c29raGZmaGtwdn2Ei5CVmJqamJWRjIiDf3x5d3Z1dHRzc3N0dHV3eXyAg4aKjI6OjoyKh4SAfnt6ent9f4GDhYaGhYOAfXp2dHJycnR2eX2Ag4aIiouMjI2MjIyLiomHhYF9eXVwbGlnZ2hrb3V7gomPk5eZmZeVkY2IhIB9enh2dXV0dHR0dHR1d3l8f4KFiYuNjo6MioeEgX58e3p7fH6Ag4SFhoWDgX56d3VzcnN0dnl8f4KFiIqLjIyMjIyLi4qJh4WCfnp2cm5raWhpa290eoGHjZKVl5iXlZGNiYWBfXt4d3Z1dXR0dHR1dnd5e36BhYiKjI2NjIqIhYJ/fXt7e3x+gIKEhYWFg4F+e3h2dHNzdHZ4e3+ChYeJiouLjIyLi4uKiYeFg397d3NvbGppaWtvc3l/hYuQlJaXl5WSjoqGgn57eXh2dnV1dXV1dXZ3eXt+gYSHiYuNjYyKiIWCgH18e3t8fX+Cg4WFhYSCf3x5d3V0c3R2eHt+gYSGiIqKi4uLi4uKiomIhoOAfXl1cW1ramprbnN4foSKj5KVlpaUko6KhoJ/fHp4d3Z2dXV1dXV2d3h7fYCDhoiLjIyMioiGg4B+fHt7fH1/gYOEhYWEgoB9enh2dHR0dnh6fYCDhYeJioqLi4uKioqJiIaEgX16dnJvbGtrbG5yd32CiI2RlJWVlJKOi4eDgH17eXh3dnZ2dXV2dnd4en1/goWIiouMjIqJhoOBfnx7e3x9f4GChIWFhIOAfnt4dnV0dXZ4en2AgoWHiImKioqKioqJiYiGhIF+e3dzcG1sa2xucnZ7gYaLkJOUlZSSj4uHhIB+e3l4d3d2dnZ2dnZ3eHp8f4GEh4mLi4uKiYaEgX99fHt8fX6AgoOEhYSDgX58eXd2dXV2d3p8f4KEhoiJioqKioqKiYmIhoSCf3x4dXFvbWxtbnF2eoCFio6Rk5STkY+MiISBfnx6eXh3d3Z2dnZ3d3h6fH6Bg4aIiouLiomHhIJ/fXx7fH1+gIGDhIWEg4F/fXp4dnV1dnd5fH6Bg4aHiImJioqJiYmIiIaFg4B9eXZzcG5tbW9xdXp/hImNkJKTk5GPjImFgn98e3l4d3d3d3d3d3d4ent+gIOFh4mKi4qJh4WCgH58fHx8fn+Bg4SEhIOCgH17eXd2dnZ3eXt+gIOFh4iJiYmJiYmJiIeGhYOAfnp3dHFvbm5vcXR5foKHjI+RkpKRj4yJhoKAfXt6eXh3d3d3d3d4eHp7fYCChIeJioqKiYeFg4B+fXx8fH1/gYKDhISDgoB+fHl4dnZ2d3l7fYCChIaHiImJiYmJiIiHhoWDgX57eHVycG9ub3F0eH2BhoqOkJKSkY+MiYaDgH58enl4eHh3d3d3eHh6e31/gYSGiImKiomHhYOBf318fHx9f4CCg4SEg4KBfnx6eHd2dnd5e31/goSFh4iIiYmJiIiIh4aFhIJ/fHl2c3Fvb29xdHd8gIWJjI+RkZCPjYqHhIF+fHt6eXh4eHh4eHh5ent9f4GDhYeJiYmJh4aEgX9+fXx8fX6AgYOEhISDgX99e3l3d3d3eXp9f4GDhYaHiIiIiIiIiIeGhYSCgH16d3RycHBwcXR3e3+EiIuOkJCQj42Kh4SBf317enl5eHh4eHh4eXp7fH6Ag4WHiImJiYeGhIKAfn18fH1+gIGCg4SEg4F/fXt5eHd3d3l6fH6Bg4SGh4eIiIiIiIeHhoWEgoB+e3h1c3FwcHFzdnp+g4eKjY+QkI+NioeFgn99fHp6eXl4eHh4eHl6e3x+gIKEhoeIiYiIhoSCgH59fHx9fn+BgoOEhIOCgH58enl4d3h5enx+gIKEhYaHh4iIiIeHh4aFhIOBfnx5dnRycXFyc3Z5fYKGiYyOj4+OjYqIhYKAfnx7enl5eXl4eHl5ent8fX+Bg4WHiIiIh4aEg4F/fn19fX5/gIKDg4ODgoB+fXt5eHh4eXp8foCCg4WGh4eHh4eHh4eGhYSDgX98end1c3JxcnN2eX2BhIiLjY6Pjo2LiIWDgH59e3p6eXl5eXl5eXp7fH1/gYOFhoeIiIeGhYOBf359fX1+f4CBgoODg4KBf317enl4eHl6e31/gYOEhYaHh4eHh4eHhoWEg4J/fXt4dnRycnJzdnh8gIOHioyOjo6Mi4iGg4F/fXx7enp5eXl5eXl6e3x9f4CChIaHiIiHhoWDgYB+fX19fn+AgYKDg4OCgX9+fHp5eHh5ent9f4GChIWGhoeHh4eHhoaFhYOCgH57eXd1c3Jyc3V4e3+DhomLjY6NjIuJhoSBf358e3p6enl5eXl5ent7fX6AgoSFhoeIh4aFg4KAf359fX1+f4GCg4ODgoGAfnx7enl5eXp7fX6AgoOFhYaGh4eHhoaGhYWEgoB+fHp3dXRzc3R1eHt+goWIi4yNjYyLiYaEgoB+fXx7enp6enp6enp7e31+gIGDhYaHh4eGhYSCgH9+fX19fn+AgoKDg4KBgH99e3p5eXl6e3x+gIKDhIWGhoaGhoaGhoWFhIKBf316eHZ1dHN0dXd6fYGEh4qLjI2Mi4mHhIKAfn18e3t6enp6enp6e3t8fn+Bg4SGhoeHhoWEgoF/fn19fX5/gIGCg4ODgoB/fXx7enl5ent8fn+Bg4SFhYaGhoaGhoaFhYSDgX99e3l3dXR0dHV3en0=",
+    notify = "UklGRlYLAABXQVZFZm10IBAAAAABAAEAIlYAACJWAAABAAgAZGF0YTILAACAgICBgYGCgoODhISEhISEg4OCgYCAf359fHt6enp5eXp6ent8fH1+f3+AgIGBgYGBgICAf39/f3+AgIGCg4SGh4mKjI2Oj4+Pj46Ni4iGg397eHRwbGlmZGJhYWJjZWhrcHR5f4SKj5SZnaCjpKWlo6Gem5eSjYiDf3p2cm9ta2ppaWprbW9xc3V4enx+f4CBgoKCgYGAgH9/fn5+f4CBg4SHiYuNkJKTlZaWlpWUko+MiISAe3dybWllYmBeXV1eX2JlaW1yeH2DiY6Tl5ueoaKjo6GgnZqWko2JhIB7d3Rxbm1ra2trbG1vcXN2eHp8fn+AgYKCgoGBgIB/f35+fn+AgYKEhoiKjI6QkpOUlZWUk5GPjImFgX14dG9raGViYF9fYGFjZmlucnd8goeMkZWZnJ6goaCgnpyZlpKOiYWBfXl1cnBubWxsbG1ucHJ0dnh6fH1/gIGBgoKBgYCAf39/fn5/f4CCg4WHiYuNj5CSk5OUk5KRj4yJhYJ+enVxbmpnZWNhYWFiZGdqbnJ3e4CFio+TlpmcnZ6fnp2bmJWRjoqGgn56d3RxcG5tbW1ub3FydHZ4enx9f4CBgYGCgYGBgH9/f35/f3+AgYOEhoiKjI2PkJGSkpKRkI6MiYaCf3t3c29saWdlZGNjZGZoa25ydnt/hImNkZSXmpucnZybmZeUkY6KhoJ/e3h1c3Fwb25ub3Bxc3R2eHp8fX6AgIGBgYGBgYCAf39/f39/gIGChIWHiYqMjo+QkZGRkI+OjImGg4B8eHVxbmtpZ2ZlZWZnaWtucnZ6foOHi4+SlZiZmpubmpiWlJGNioaDf3x5dnRycXBwcHBxcnN1dnh6fH1+f4CBgYGBgYGAgH9/f39/f4CBgoOFhoiJi42Oj5CQkJCPjYuJhoSAfXp2c3Bta2lnZ2dnaGpsb3J2en6ChoqNkJOWl5mZmZiXlZOQjYqHhIB9enh1dHJxcXFxcXJ0dXd4ent9fn+AgYGBgYGBgIB/f39/f3+AgIGDhIWHiYqLjY6Pj4+Pjo2LiYeEgX57eHRyb21raWhoaGlrbW9ydnl9gYWIjI+SlJaXl5iXlpSSkI2Kh4SBfnt5dnVzcnJxcnJzdHV3eHp7fX5/gIGBgYGBgYCAgH9/f39/gICBgoOFhoiJioyNjo6Ojo2Mi4mHhIJ/fHl2c3BubGtqamprbG5wcnV5fICDh4qNkJKUlZaWlpWTko+NioeEgX98end2dHNzcnJzdHV2d3l6e31+f4CAgYGBgYGAgIB/f39/f3+AgYKDhIWHiIqLjI2NjY2NjIqJh4WCf316d3RycG5tbGtrbG1ucHN1eXx/goaJjI6RkpSUlZSUk5GPjYqIhYJ/fXt4d3V0dHNzdHR1dnd5ent9fn+AgIGBgYGBgICAf39/f39/gIGBgoSFhoeJiouMjIyMjIuKiYeFg4B9e3h2c3Fvbm1sbG1ub3Fzdnh7foKFiIqNj5GSk5OTk5KQjoyKiIWCgH57eXh2dXR0dHR1dnd4eXp7fX5/f4CBgYGBgYGAgIB/f39/f4CAgYKDhIWHiImKi4uMjIuLioiHhYOBfnx5d3VzcW9ubm5ub3Bxc3Z4e36BhIeJjI6PkZKSkpKRkI6MioiFg4B+fHp5d3Z1dXV1dXZ3eHl6e31+f3+AgIGBgYGBgICAf39/f3+AgIGCg4SFhoeIiYqKi4uLiomIh4WDgX99enh2dHJxcG9vb29wcnR2eHt9gIOGiIqMjo+QkZGRkI+NjIqIhYOBf317eXh3dnZ1dnZ3d3h5ent9fn5/gICBgYGBgYCAgH9/f39/gICBgYKDhIWGh4iJioqKioqJiIeFg4F/fXt5d3VzcnFwcHBwcXJ0dnh6fYCChYeJi42Oj5CQkI+OjYuKiIaDgX99fHp5eHd2dnZ3d3h5eXt8fX1+f4CAgYGBgYGAgICAf39/f4CAgIGCg4SFhoeIiImJioqJiYiHhYSCgH58enh2dHNycXFxcXJzdHZ4en1/gYSGiIqMjY6Pj4+OjoyLiYiGhIKAfnx7eXh4d3d3d3d4eXp7fH19fn+AgICBgYGBgICAgH9/f3+AgICBgoKDhIWGh4iIiYmJiYiHhoWEgoB+fXt5d3Z0c3JycnJzdHV2eHp8f4GDhYeJi4yNjo6Ojo2Mi4mIhoSCgH59e3p5eHh3d3h4eHl6e3x9fX5/gICAgYGBgYCAgICAf39/gICAgYGCg4SFhoaHiIiIiIiIh4aFhIKBf317enh3dXRzc3Nzc3R1d3h6fH6AgoSGiIqLjI2NjY2Mi4qJh4aEgoF/fXx7enl4eHh4eHl5ent8fX1+f3+AgIGBgYGAgICAgH9/f3+AgIGBgoODhIWGhoeIiIiIh4eGhYSCgX9+fHp5d3Z1dHR0dHR1dnd4enx+gIKEhoeJiouMjIyMjIuKiYeGhIOBf358e3p6eXl4eHl5enp7fH19fn9/gICAgYGBgICAgIB/f39/gICAgYKCg4SFhYaHh4eHh4eHhoWEg4GAfn17enh3dnV1dHR1dXZ3eXp8fn+Bg4WGiImKi4uMi4uKiYiHhoSDgYB+fXx7enl5eXl5eXp7e3x9fX5/f4CAgIGBgYCAgICAgH9/f4CAgIGBgoODhIWFhoaHh4eHhoaFhIOBgH99fHp5eHd2dXV1dXZ2d3l6fH1/gYOEhoeIiYqLi4uKiomIh4aEg4GAf318e3t6enl5eXp6e3t8fX1+f3+AgICAgYGAgICAgIB/f4CAgICBgYKCg4SEhYaGhoaGhoaFhYSDgoB/fnx7enl4d3Z2dnZ2d3h5enx9f4CChIWGiImJioqKiomJiIeGhIOCgH9+fXx7enp6enp6ent8fH19fn9/gICAgICAgICAgICAgH+AgICAgIGBgoODhIWFhYaGhoaGhYWEg4KBf359fHp5eHh3d3Z2d3d4eXp8fX6AgoOEhoeIiYmJiYmJiIiHhoSDgoF/fn18fHt7enp6ent7fHx9fX5/f4CAgICAgICAgICAgICAgICAgICBgYKCg4SEhYWFhoaGhYWEhIOCgYB/fXx7enl4eHd3d3d4eHl6fH1+gIGDhIWGh4iIiYmJiIiHhoWEg4KBgH9+fXx7e3t7e3t7e3x8fX1+f39/gICAgICAgICAgICAgICAgICAgYGCgoODhISFhYWFhYWFhISDgoGAf359fHt6eXh4eHh4eHl6enx9fn+BgoOFhoeHiIiIiIiIh4aFhIOCgYB/fn18fHt7e3t7e3x8fH1+fn9/f4CAgICAgICAgICAgICAgICAgIGBgYKCg4OEhIWFhYWFhYSEg4KBgH9+fXx7enl5eHh4eHl5ent8fX5/gIKDhIWGh4eIiIiIh4eGhYSDgoGAf359fXx8e3t7e3t8fH19fn5/f3+AgICAgICAgICAgICAgICAgICAgYGCgoODhISEhYWFhYSEg4OCgYB/fn18fHt6eXl5eXl5eXp7fH1+f4CBgoSFhYaHh4eHh4eGhoWEg4KBgH9/fn19fHx8e3x8fHx9fX5+f39/gICAgICAgICAgICAgICAgICAgIGBgYKCg4OEhISEhISEhIODgoGBgH9+fXx7e3p5eXl5eXp6e3x9fn+AgYKDhIWGhoeHh4eHhoaFhIOCgYGAf359fXx8fHx8fHx8fX1+fn9/f4CAgICAgICAgICAgICAgICAgICBgYGCgoODg4SEhISEhISDg4KBgYB/fn18fHt6enp6enp6ent8fX5/gIGCg4SEhYaGhoaGhoaFhYSDgoKBgH9+fn19fHx8fHx8fX19fn5/f3+AgICAgICAgICAgICAgICAgICA"
+}
+
+local function decodeBase64(source)
+    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local lookup = {}
+    for index = 1, #alphabet do
+        lookup[alphabet:sub(index, index)] = index - 1
+    end
+    local output = {}
+    local buffer = 0
+    local bits = 0
+    for index = 1, #source do
+        local char = source:sub(index, index)
+        if char ~= "=" then
+            local value = lookup[char]
+            if value ~= nil then
+                buffer = buffer * 64 + value
+                bits = bits + 6
+                if bits >= 8 then
+                    bits = bits - 8
+                    local byte = math.floor(buffer / (2 ^ bits)) % 256
+                    output[#output + 1] = string.char(byte)
+                    buffer = buffer % (2 ^ bits)
+                end
+            end
+        end
+    end
+    return table.concat(output)
+end
+
+local function createSoundPlayer(parent, enabled)
+    local sounds = {}
+    local lastHover = 0
+    if enabled == false then
+        return function() end
+    end
+
+    local writefileFn = envFunction("writefile")
+    local isfileFn = envFunction("isfile")
+    local assetFn = envFunction("getcustomasset") or envFunction("getsynasset")
+
+    if type(writefileFn) ~= "function" or type(assetFn) ~= "function" then
+        warn("[GunfightUI] Custom WAV sounds unavailable; UI will remain silent.")
+        return function() end
+    end
+
+    for name, encoded in pairs(SoundData) do
+        local path = "GunfightUI_" .. name .. ".wav"
+        local ok = false
+        if type(isfileFn) == "function" then
+            pcall(function()
+                if isfileFn(path) then
+                    ok = true
+                end
+            end)
+        end
+        if not ok then
+            pcall(function()
+                writefileFn(path, decodeBase64(encoded))
+                ok = true
+            end)
+        end
+        if ok then
+            local assetOk, assetId = pcall(assetFn, path)
+            if assetOk and type(assetId) == "string" then
+                local sound = make("Sound", {
+                    Name = "GunfightUI_" .. name,
+                    SoundId = assetId,
+                    Volume = (name == "hover") and 0.12 or 0.20,
+                    PlaybackSpeed = 1,
+                    Looped = false,
+                }, parent or SoundService)
+                sounds[name] = sound
+            end
+        end
+    end
+
+    return function(name)
+        if name == "hover" then
+            local now = os.clock()
+            if now - lastHover < 0.065 then
+                return
+            end
+            lastHover = now
+        end
+        local sound = sounds[name]
+        if sound then
+            pcall(function()
+                sound:Stop()
+                sound.TimePosition = 0
+                sound:Play()
+            end)
+        end
+    end
+end
+
+local function setCanvas() end -- AutomaticCanvasSize does this
+
+local function makeScroll(parent, name, size, position, scrollbar)
+    return make("ScrollingFrame", {
+        Name = name, Size = size, Position = position, BackgroundTransparency = 1, BorderSizePixel = 0,
+        ScrollBarThickness = scrollbar or 3, ScrollBarImageColor3 = T.Muted, CanvasSize = UDim2.new(),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+    }, parent)
+end
+
+local function safeCallback(callback, ...)
+    if type(callback) ~= "function" then
+        return true
+    end
+    local args = table.pack(...)
+    local ok, resultA, resultB = pcall(function()
+        return callback(table.unpack(args, 1, args.n))
+    end)
+    if not ok then
+        warn("[GunfightUI] Callback error: " .. tostring(resultA))
+        return false, tostring(resultA)
+    end
+    return true, resultA, resultB
+end
+
+function Library:CreateWindow(config)
+    config = config or {}
+    local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+    local guiName = config.GuiName or "GunfightUI_Standalone"
+    local previous = playerGui:FindFirstChild(guiName)
+    if previous then
+        pcall(function() previous:Destroy() end)
+    end
+
+    local gui = make("ScreenGui", {
+        Name = guiName,
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        DisplayOrder = 900,
+    }, playerGui)
+
+    local oldSoundFolder = SoundService:FindFirstChild("GunfightUI_Sounds")
+    if oldSoundFolder then pcall(function() oldSoundFolder:Destroy() end) end
+    local soundFolder = make("Folder", { Name = "GunfightUI_Sounds" }, SoundService)
+    local playSound = createSoundPlayer(soundFolder, config.Sounds ~= false)
+
+    local window = {
+        Gui = gui,
+        Tabs = {},
+        Controls = {},
+        _sound = playSound,
+        _modals = {},
+        _destroyed = false,
+    }
+
+    local baseWidth = tonumber(config.Width) or 1262
+    local baseHeight = tonumber(config.Height) or 780
+    local backdrop = make("Frame", { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 6, 9),
+        BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 0 }, gui)
+    local oldBlur = Lighting:FindFirstChild("GunfightUI_Blur")
+    if oldBlur then oldBlur:Destroy() end
+    local blur = make("BlurEffect", { Name = "GunfightUI_Blur", Size = 18 }, Lighting)
+    local main = make("Frame", { Name = "Main", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 28),
+        Size = UDim2.fromOffset(baseWidth, baseHeight), BackgroundTransparency = 1, ZIndex = 1 }, gui)
+    window.Main, window.Backdrop = main, backdrop
+
+    local scale = make("UIScale", { Scale = 1 }, main)
+    local function updateScale()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local viewport = camera.ViewportSize
+        scale.Scale = math.clamp(math.min((viewport.X - 32) / baseWidth, (viewport.Y - 150) / baseHeight), 0.42, 1)
+    end
+    updateScale()
+    local scaleConnection
+    if workspace.CurrentCamera then
+        scaleConnection = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+    end
+
+    local top = make("Frame", { Name = "TopBar", Size = UDim2.fromOffset(300, 64) }, main)
+    settingsHeader(top)
+    local title = text(top, string.upper(config.Title or "LIBRARY"), 16, T.Text, true)
+    title.Position, title.Size = UDim2.fromOffset(18, 0), UDim2.new(1, -30, 1, 0)
+
+    local search = make("TextBox", { Position = UDim2.fromOffset(2, 78), Size = UDim2.fromOffset(296, 46),
+        BackgroundColor3 = Color3.fromRGB(11, 11, 16), BorderSizePixel = 0, Text = "", PlaceholderText = config.SearchText or "SEARCH",
+        PlaceholderColor3 = T.Muted, TextColor3 = T.Text, TextSize = 13, Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false }, main)
+    make("UIPadding", { PaddingLeft = UDim.new(0, 50) }, search)
+    local searchEdge = stroke(search, T.Muted, 0.2, 2)
+    icon(search, "search", 19, T.Soft, UDim2.new(0, -34, 0.5, -10))
+    search.Focused:Connect(function() tween(searchEdge, 0.12, { Color = Color3.new(1, 1, 1), Transparency = 0 }) end)
+    search.FocusLost:Connect(function() tween(searchEdge, 0.12, { Color = T.Muted, Transparency = 0.2 }) end)
+
+    local nav = makeScroll(main, "Navigation", UDim2.new(0, 312, 1, -132), UDim2.fromOffset(-6, 132), 0)
+    make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, nav)
+
+    local content = make("Frame", { Name = "Content", Position = UDim2.fromOffset(320, 0),
+        Size = UDim2.new(1, -396, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true }, main)
+    window.Content = content
+
+    local close = make("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -30, 0, 32),
+        Size = UDim2.fromOffset(60, 60), Text = "", AutoButtonColor = false }, main)
+    gradient(close, Color3.fromRGB(240, 68, 60), Color3.fromRGB(168, 24, 28))
+    local glow = stroke(close, Color3.fromRGB(255, 70, 60), 0.6, 4)
+    icon(close, "close", 30, Color3.new(1, 1, 1), UDim2.fromOffset(15, 15))
+    close.MouseEnter:Connect(function()
+        playSound("hover"); tween(glow, 0.12, { Transparency = 0, Color = Color3.new(1, 1, 1) })
+    end)
+    close.MouseLeave:Connect(function() tween(glow, 0.12, { Transparency = 0.6, Color = Color3.fromRGB(255, 70, 60) }) end)
+
+    local toastStack = make("Frame", { Name = "Notifications", AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -20, 1, -20), Size = UDim2.fromOffset(330, 500), BackgroundTransparency = 1, ZIndex = 100 }, gui)
+    make("UIListLayout", { Padding = UDim.new(0, 10), VerticalAlignment = Enum.VerticalAlignment.Bottom,
+        SortOrder = Enum.SortOrder.LayoutOrder }, toastStack)
+    window.ToastStack = toastStack
+
+    local function closeModal()
+        local active = window._activeModal
+        if active then
+            window._activeModal = nil
+            active:Destroy()
+        end
+    end
+    window.CloseModal = closeModal
+
+    function window:Notify(notification)
+        notification = notification or {}
+        local kind = notification.Kind or notification.Type or "info"
+        local holder = make("Frame", { Size = UDim2.new(1, 0, 0, 72), BackgroundTransparency = 1, ZIndex = 101 }, toastStack)
+        local toast = make("Frame", { Size = UDim2.fromScale(1, 1) , Position = UDim2.new(1, 40, 0, 0), ZIndex = 101 }, holder)
+        settingsSurface(toast, false)
+        make("Frame", { Size = UDim2.new(0, 4, 1, 0), BorderSizePixel = 0, ZIndex = 102,
+            BackgroundColor3 = kind == "success" and T.Good or (kind == "error" and T.Bad or T.Accent) }, toast)
+        local head = text(toast, string.upper(notification.Title or "NOTICE"), 14, T.Text, true)
+        head.Position, head.Size = UDim2.fromOffset(18, 12), UDim2.new(1, -30, 0, 20)
+        local detail = text(toast, notification.Text or notification.Message or "", 12, T.Muted, false)
+        detail.Position, detail.Size = UDim2.fromOffset(18, 36), UDim2.new(1, -30, 0, 28)
+        detail.TextWrapped = true
+        tween(toast, 0.22, { Position = UDim2.new() })
+        playSound(kind == "success" and "success" or "notify")
+        task.delay(tonumber(notification.Duration) or 3, function()
+            if holder.Parent then
+                tween(toast, 0.18, { Position = UDim2.new(1, 60, 0, 0) })
+                task.delay(0.2, function() holder:Destroy() end)
+            end
+        end)
+    end
+
+    function window:SetVisible(visible)
+        local state = visible == true
+        main.Visible, backdrop.Visible, blur.Enabled = state, state, state
+        if not state then closeModal() end
+    end
+
+    function window:Destroy()
+        if self._destroyed then return end
+        self._destroyed = true
+        closeModal()
+        if scaleConnection then scaleConnection:Disconnect() end
+        for _, connection in ipairs(self._modals) do pcall(function() connection:Disconnect() end) end
+        pcall(function() blur:Destroy() end)
+        pcall(function() soundFolder:Destroy() end)
+        pcall(function() gui:Destroy() end)
+    end
+
+    if config.Draggable == true then
+        local dragging, dragStart, startPosition
+        top.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging, dragStart, startPosition = true, input.Position, main.Position
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then dragging = false end
+                end)
+            end
+        end)
+        table.insert(window._modals, UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - dragStart
+                main.Position = UDim2.new(0.5, startPosition.X.Offset + delta.X, 0.5, startPosition.Y.Offset + delta.Y)
+            end
+        end))
+    end
+
+    close.Activated:Connect(function() playSound("click"); window:SetVisible(false) end)
+    local toggleKey = config.ToggleKey or Enum.KeyCode.RightShift
+    table.insert(window._modals, UserInputService.InputBegan:Connect(function(input, processed)
+        if not processed and input.KeyCode == toggleKey then
+            window:SetVisible(not main.Visible)
+            playSound("click")
+        end
+    end))
+
+    local rows = {} -- everything the search box can find
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        local query = string.lower(search.Text)
+        local shown, matched = {}, {}
+        for _, entry in ipairs(rows) do
+            local hit = query == "" or string.find(entry.key, query, 1, true) ~= nil
+            entry.frame.Visible = hit
+            shown[entry.section] = shown[entry.section] or hit
+            if hit then matched[entry.tab] = true end
+        end
+        local current
+        for section, visible in pairs(shown) do section.Visible = visible end
+        for _, tab in ipairs(window.Tabs) do if tab.Page.Visible then current = tab end end
+        if query ~= "" and not matched[current] then
+            for _, tab in ipairs(window.Tabs) do
+                if matched[tab] then tab:Select() break end
+            end
+        end
+    end)
+
+    local WindowMethods = {}
+    WindowMethods.__index = WindowMethods
+
+    function WindowMethods:AddTab(tabConfig)
+        tabConfig = type(tabConfig) == "table" and tabConfig or { Name = tostring(tabConfig) }
+        local name = tabConfig.Name or ("TAB " .. tostring(#window.Tabs + 1))
+        local page = makeScroll(content, "Page_" .. name, UDim2.fromScale(1, 1), UDim2.new(), 6)
+        make("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder }, page)
+        page.Visible = false
+
+        local group = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, LayoutOrder = #window.Tabs + 1 }, nav)
+        make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, group)
+        make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6),
+            PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 1) }, group)
+        local navButton = make("TextButton", { Size = UDim2.new(1, 0, 0, 52), Text = "", AutoButtonColor = false }, group)
+        local setNavSurface = settingsSurface(navButton, false)
+        icon(navButton, tabConfig.Icon or "stats", 21, T.Text, UDim2.fromOffset(16, 15))
+        local navText = text(navButton, string.upper(name), 14, T.Text, true)
+        navText.Position, navText.Size = UDim2.fromOffset(50, 0), UDim2.new(1, -86, 1, 0)
+        local down = icon(navButton, "down", 16, T.Muted, UDim2.new(1, -32, 0.5, -8))
+        local up = icon(navButton, "up", 16, T.Soft, UDim2.new(1, -32, 0.5, -8))
+        up.Visible = false
+        local subList = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, Visible = false, LayoutOrder = 2 }, group)
+        make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, subList)
+
+        local tab = { Name = name, Page = page, Button = navButton, Window = window }
+        local function setOpen(open)
+            subList.Visible, up.Visible, down.Visible = open, open, not open
+        end
+        tab.SetOpen, tab.SetSurface = setOpen, setNavSurface
+
+        function tab:Select()
+            for _, other in ipairs(window.Tabs) do
+                other.Page.Visible = false
+                other.SetSurface(false)
+                other.SetOpen(false)
+            end
+            page.Visible = true
+            setNavSurface(true)
+            setOpen(true)
+            playSound("open")
+        end
+
+        navButton.Activated:Connect(function()
+            if page.Visible then setOpen(not subList.Visible) else tab:Select() end
+        end)
+        navButton.MouseEnter:Connect(function() setNavSurface(true); playSound("hover") end)
+        navButton.MouseLeave:Connect(function() if not page.Visible then setNavSurface(false) end end)
+
+        function tab:AddSection(sectionConfig)
+            sectionConfig = type(sectionConfig) == "table" and sectionConfig or { Name = tostring(sectionConfig) }
+            local sectionName = sectionConfig.Name or "SECTION"
+            local sectionFrame = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1 }, page)
+            make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, sectionFrame)
+            make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 14),
+                PaddingBottom = UDim.new(0, 5) }, sectionFrame)
+            local header = make("Frame", { Size = UDim2.new(1, 0, 0, 56) }, sectionFrame)
+            settingsHeader(header)
+            local heading = text(header, string.upper(sectionName), 15, T.Text, true)
+            heading.Position, heading.Size = UDim2.fromOffset(18, 0), UDim2.new(1, -32, 1, 0)
+
+            local sub = make("TextButton", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = T.Surface2,
+                BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false }, subList)
+            local bar = make("Frame", { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0, 3, 1, 0),
+                BackgroundColor3 = T.Soft, BackgroundTransparency = 1, BorderSizePixel = 0 }, sub)
+            local subText = text(sub, string.upper(sectionName), 12, T.Muted, true)
+            subText.Position, subText.Size = UDim2.fromOffset(28, 0), UDim2.new(1, -32, 1, 0)
+            local function hoverSub(on)
+                tween(sub, 0.1, { BackgroundTransparency = on and 0.25 or 1 })
+                tween(bar, 0.1, { BackgroundTransparency = on and 0 or 1 })
+                subText.TextColor3 = on and T.Text or T.Muted
+            end
+            sub.MouseEnter:Connect(function() hoverSub(true); playSound("hover") end)
+            sub.MouseLeave:Connect(function() hoverSub(false) end)
+            sub.Activated:Connect(function()
+                playSound("click")
+                local y = (sectionFrame.AbsolutePosition.Y - page.AbsolutePosition.Y) / scale.Scale + page.CanvasPosition.Y
+                tween(page, 0.25, { CanvasPosition = Vector2.new(0, y) })
+            end)
+
+            local function container(body, compact)
+            local section = { Frame = sectionFrame, Body = body, Window = window }
+
+            local function register(frame, key)
+                table.insert(rows, { frame = frame, key = string.lower(key), section = sectionFrame, tab = tab })
+            end
+
+            local function addRow(height, key)
+                local row = make("Frame", { Size = UDim2.new(1, 0, 0, height or 82) }, body)
+                local setSurface = settingsSurface(row, false)
+                row.MouseEnter:Connect(function() setSurface(true); playSound("hover") end)
+                row.MouseLeave:Connect(function() setSurface(false) end)
+                register(row, key or "")
+                return row
+            end
+
+            local function titled(titleText, descText, reserve)
+                local row = addRow(compact and 128 or 82, titleText .. " " .. (descText or ""))
+                if compact then stacked[row] = true; reserve = 0 end
+                local hasDesc = descText and descText ~= ""
+                local label = text(row, titleText, 15, T.Text, true)
+                label.Position = UDim2.fromOffset(18, hasDesc and 17 or (compact and 22 or 29))
+                label.Size = UDim2.new(1, -(reserve + 36), 0, 22)
+                if hasDesc then
+                    local desc = text(row, descText, 12, T.Muted, false)
+                    desc.Position, desc.Size = UDim2.fromOffset(18, 44), UDim2.new(1, -(reserve + 36), 0, 20)
+                end
+                return row
+            end
+
+            function section:AddParagraph(c)
+                c = type(c) == "table" and c or { Text = tostring(c) }
+                local row = addRow(88, (c.Title or "") .. " " .. (c.Text or ""))
+                local head = text(row, c.Title or "Information", 15, T.Text, true)
+                head.Position, head.Size = UDim2.fromOffset(18, 12), UDim2.new(1, -36, 0, 22)
+                local bodyText = text(row, c.Text or c.Description or "", 12, T.Muted, false)
+                bodyText.Position, bodyText.Size = UDim2.fromOffset(18, 40), UDim2.new(1, -36, 0, 40)
+                bodyText.TextWrapped = true
+                return { Frame = row, SetText = function(_, v) bodyText.Text = tostring(v) end }
+            end
+
+            function section:AddLabel(value)
+                local label = text(body, value, 12, T.Muted, false)
+                label.Size = UDim2.new(1, 0, 0, 30)
+                label.TextWrapped = true
+                register(label, tostring(value))
+                return { Frame = label, Set = function(_, v) label.Text = tostring(v) end }
+            end
+
+            -- Profile-style stat cards: { {Label="Wins", Value=4, Icon="trophy"}, ... }
+            function section:AddStats(stats)
+                local count, keys = math.max(#stats, 1), {}
+                local holder = make("Frame", { Size = UDim2.new(1, 0, 0, 102), BackgroundTransparency = 1 }, body)
+                local values = {}
+                for i, stat in ipairs(stats) do
+                    local card = make("Frame", { Position = UDim2.new((i - 1) / count, (i - 1) * 12 / count, 0, 0),
+                        Size = UDim2.new(1 / count, -12 * (count - 1) / count, 0, 102) }, holder)
+                    local setSurface = settingsSurface(card, false)
+                    card.MouseEnter:Connect(function() setSurface(true); playSound("hover") end)
+                    card.MouseLeave:Connect(function() setSurface(false) end)
+                    local label = text(card, string.upper(stat.Label), 13, T.Text, true)
+                    label.Position, label.Size = UDim2.fromOffset(16, 16), UDim2.new(1, -58, 0, 20)
+                    values[i] = text(card, stat.Value, 24, T.Text, true)
+                    values[i].Position, values[i].Size = UDim2.fromOffset(16, 52), UDim2.new(1, -28, 0, 32)
+                    icon(card, stat.Icon or "stats", 24, T.Soft, UDim2.new(1, -40, 0, 14))
+                    table.insert(keys, stat.Label)
+                end
+                register(holder, table.concat(keys, " "))
+                return { Frame = holder, Set = function(_, i, v) values[i].Text = tostring(v) end }
+            end
+
+            -- Your own stuff: returns an empty panel you can parent anything into.
+            function section:AddCustom(height, plain)
+                local frame = make("Frame", { Size = UDim2.new(1, 0, 0, height or 120) }, body)
+                if plain then frame.BackgroundTransparency = 1 else settingsSurface(frame, false) end
+                register(frame, sectionName)
+                return frame
+            end
+
+            -- Side-by-side containers. Every element works inside each one.
+            function section:AddColumns(count)
+                count = count or 2
+                local holder = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1 }, body)
+                local columns = {}
+                for i = 1, count do
+                    local column = make("Frame", { Position = UDim2.new((i - 1) / count, (i - 1) * 16 / count, 0, 0),
+                        Size = UDim2.new(1 / count, -16 * (count - 1) / count, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundTransparency = 1 }, holder)
+                    make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, column)
+                    columns[i] = container(column, true)
+                end
+                return table.unpack(columns)
+            end
+
+            -- Clickable tiles: items, skins, maps, scripts, anything.
+            -- Item = { Id, Name, Desc, Image, Icon, Badge }
+            function section:AddGrid(c)
+                c = c or {}
+                local count, height = c.Columns or 4, c.Height or 150
+                local holder = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1 }, body)
+                make("UIGridLayout", { CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder,
+                    CellSize = UDim2.new(1 / count, -12 * (count - 1) / count - 1, 0, height) }, holder)
+                local selected, cells, control = {}, {}, { Frame = holder }
+                local function paint()
+                    for id, cell in pairs(cells) do
+                        cell.mark.Visible = selected[id] == true
+                        cell.set(selected[id] == true)
+                    end
+                end
+                function control:SetItems(items)
+                    for _, cell in pairs(cells) do cell.button:Destroy() end
+                    cells = {}
+                    for index, item in ipairs(items) do
+                        local id = item.Id or item.Name
+                        local button = make("TextButton", { Size = UDim2.fromOffset(0, height), Text = "",
+                            AutoButtonColor = false, LayoutOrder = index }, holder)
+                        local setSurface = settingsSurface(button, false)
+                        if item.Image then
+                            make("ImageLabel", { Image = item.Image, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit,
+                                Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -68) }, button)
+                        else
+                            icon(button, item.Icon or "stats", 36, T.Soft, UDim2.new(0.5, -18, 0.5, -44))
+                        end
+                        local name = text(button, item.Name, 14, T.Text, true)
+                        name.Position, name.Size = UDim2.new(0, 14, 1, -50), UDim2.new(1, -24, 0, 20)
+                        local desc = text(button, item.Desc or "", 11, T.Muted, false)
+                        desc.Position, desc.Size = UDim2.new(0, 14, 1, -28), UDim2.new(1, -24, 0, 18)
+                        if item.Badge then
+                            local badge = text(button, item.Badge, 11, T.Good, true, Enum.TextXAlignment.Right)
+                            badge.Position, badge.Size = UDim2.new(0, 10, 0, 8), UDim2.new(1, -20, 0, 16)
+                        end
+                        local mark = make("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 1, -4),
+                            BackgroundColor3 = T.Text, BorderSizePixel = 0, Visible = false }, button)
+                        cells[id] = { button = button, mark = mark, set = setSurface }
+                        button.MouseEnter:Connect(function() setSurface(true); playSound("hover") end)
+                        button.MouseLeave:Connect(function() setSurface(selected[id] == true) end)
+                        button.Activated:Connect(function()
+                            playSound("click")
+                            if c.Multi then selected[id] = not selected[id] or nil else selected = { [id] = true } end
+                            paint()
+                            safeCallback(c.Callback, id, selected[id] == true)
+                        end)
+                    end
+                    paint()
+                end
+                function control:Select(id) selected = { [id] = true }; paint() end
+                function control:Get()
+                    local out = {}
+                    for id in pairs(selected) do table.insert(out, id) end
+                    return c.Multi and out or out[1]
+                end
+                control:SetItems(c.Items or {})
+                local keys = {}
+                for _, item in ipairs(c.Items or {}) do table.insert(keys, item.Name) end
+                register(holder, sectionName .. " " .. table.concat(keys, " "))
+                return control
+            end
+
+            function section:AddProgress(c)
+                c = c or {}
+                local row = addRow(72, c.Text or "Progress")
+                local label = text(row, c.Text or "Progress", 14, T.Text, true)
+                label.Position, label.Size = UDim2.fromOffset(18, 12), UDim2.new(0.6, -18, 0, 20)
+                local amount = text(row, "", 12, T.Muted, true, Enum.TextXAlignment.Right)
+                amount.Position, amount.Size = UDim2.new(0.6, 0, 0, 12), UDim2.new(0.4, -18, 0, 20)
+                local track = make("Frame", { Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -36, 0, 10),
+                    BackgroundColor3 = Color3.fromRGB(8, 8, 12), BorderSizePixel = 0 }, row)
+                local fill = make("Frame", { Size = UDim2.new(), BorderSizePixel = 0 }, track)
+                gradient(fill, Color3.fromRGB(255, 214, 120), Color3.fromRGB(214, 140, 40))
+                local control = { Frame = row }
+                function control:Set(value, caption)
+                    value = math.clamp(tonumber(value) or 0, 0, 1)
+                    amount.Text = caption or (math.floor(value * 100 + 0.5) .. "%")
+                    tween(fill, 0.3, { Size = UDim2.fromScale(value, 1) })
+                end
+                control:Set(c.Value, c.Label)
+                return control
+            end
+
+            -- Profile header: banner art, avatar and name.
+            function section:AddBanner(c)
+                c = c or {}
+                local row = addRow(260, (c.Name or LocalPlayer.DisplayName) .. " profile")
+                local art = make("Frame", { Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, 160),
+                    BackgroundColor3 = T.Surface3, BorderSizePixel = 0 }, row)
+                if c.Image then
+                    make("ImageLabel", { Image = c.Image, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+                        ScaleType = Enum.ScaleType.Crop }, art)
+                end
+                local avatar = make("ImageLabel", { Position = UDim2.fromOffset(18, 122), Size = UDim2.fromOffset(118, 118),
+                    Image = c.Avatar or ("rbxthumb://type=AvatarHeadShot&id=" .. LocalPlayer.UserId .. "&w=150&h=150"),
+                    BackgroundColor3 = T.Surface2, BorderSizePixel = 0 }, row)
+                stroke(avatar, Color3.fromRGB(70, 72, 86), 0, 2)
+                local name = text(row, c.Name or LocalPlayer.DisplayName, 20, T.Text, true)
+                name.Position, name.Size = UDim2.fromOffset(154, 178), UDim2.new(1, -172, 0, 26)
+                local handle = text(row, c.Handle or ("@" .. LocalPlayer.Name), 13, T.Muted, false)
+                handle.Position, handle.Size = UDim2.fromOffset(154, 208), UDim2.new(1, -172, 0, 20)
+                return { Frame = row, SetName = function(_, v) name.Text = tostring(v) end }
+            end
+
+            function section:AddButton(c)
+                c = type(c) == "table" and c or { Text = tostring(c) }
+                local width = c.Width or 160
+                local row = titled(c.Text or c.Name or "Button", c.Desc, width)
+                local button = slot(row, "TextButton", width, 44, 16, string.upper(c.ButtonText or "Run"))
+                button.Activated:Connect(function() playSound("click"); safeCallback(c.Callback) end)
+                return { Frame = row, Button = button }
+            end
+
+            function section:AddToggle(c)
+                c = c or {}
+                local state = c.Default == true
+                local row = titled(c.Text or "Toggle", c.Desc, 110)
+                local button = slot(row, "TextButton", 110, 44, 16)
+                local control = { Value = state, Frame = row }
+                local function set(value, notify)
+                    state = value == true
+                    control.Value = state
+                    button.Text = state and "ON" or "OFF"
+                    button.TextColor3 = state and T.Background or T.Muted
+                    tween(button, 0.14, { BackgroundColor3 = state and T.Text or Color3.fromRGB(13, 13, 19) })
+                    if notify then safeCallback(c.Callback, state) end
+                end
+                set(state, false)
+                function control:Set(v) set(v, false) end
+                function control:Get() return state end
+                button.Activated:Connect(function() playSound("click"); set(not state, true) end)
+                return control
+            end
+
+            local function openOptions(titleText, getOptions, selected, multi, choose)
+                closeModal()
+                local overlay = make("Frame", {
+                    Name = "PickerOverlay",
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundColor3 = Color3.new(0, 0, 0),
+                    BackgroundTransparency = 0.42,
+                    ZIndex = 70,
+                }, main)
+                window._activeModal = overlay
+                local dismiss = make("TextButton", {
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    ZIndex = 70,
+                }, overlay)
+                dismiss.Activated:Connect(closeModal)
+
+                local panel = make("Frame", {
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.fromScale(0.5, 0.5),
+                    Size = UDim2.fromOffset(330, 355),
+                    BackgroundColor3 = T.Surface,
+                    BorderSizePixel = 0,
+                    ZIndex = 71,
+                }, overlay)
+                round(panel, 10)
+                stroke(panel, T.Border, 0, 1)
+
+                local heading = text(panel, string.upper(titleText), 11, T.Text, true)
+                heading.Position = UDim2.fromOffset(14, 11)
+                heading.Size = UDim2.new(1, -52, 0, 20)
+                local closeButton = make("TextButton", {
+                    Position = UDim2.new(1, -34, 0, 8),
+                    Size = UDim2.fromOffset(24, 24),
+                    BackgroundColor3 = T.Surface2,
+                    Text = "×",
+                    TextColor3 = T.Muted,
+                    TextSize = 14,
+                    Font = Enum.Font.GothamBold,
+                    BorderSizePixel = 0,
+                    ZIndex = 73,
+                }, panel)
+                round(closeButton, 6)
+                closeButton.Activated:Connect(closeModal)
+                closeButton.MouseEnter:Connect(function() playSound("hover") end)
+
+                local search = make("TextBox", {
+                    Position = UDim2.fromOffset(12, 42),
+                    Size = UDim2.new(1, -24, 0, 32),
+                    BackgroundColor3 = T.Surface2,
+                    BorderSizePixel = 0,
+                    PlaceholderText = "Search...",
+                    PlaceholderColor3 = T.Muted,
+                    Text = "",
+                    TextColor3 = T.Text,
+                    TextSize = 10,
+                    Font = Enum.Font.Gotham,
+                    ClearTextOnFocus = false,
+                    ZIndex = 72,
+                }, panel)
+                round(search, 6)
+                search.MouseEnter:Connect(function() playSound("hover") end)
+                local list = makeScroll(panel, "Options", UDim2.new(1, -24, 1, -88), UDim2.fromOffset(12, 82), 3)
+                list.ZIndex = 72
+                local layout = make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+                local function render()
+                    for _, child in ipairs(list:GetChildren()) do
+                        if child:IsA("GuiObject") and child ~= layout then child:Destroy() end
+                    end
+                    local query = string.lower(search.Text)
+                    local options = getOptions() or {}
+                    for _, option in ipairs(options) do
+                        local value = tostring(option)
+                        if query == "" or string.find(string.lower(value), query, 1, true) then
+                            local active = multi and table.find(selected, value) ~= nil or (not multi and selected == value)
+                            local itemButton = make("TextButton", {
+                                Size = UDim2.new(1, -3, 0, 32),
+                                BackgroundColor3 = active and T.Surface3 or T.Surface2,
+                                BorderSizePixel = 0,
+                                Text = "",
+                                AutoButtonColor = false,
+                                ZIndex = 73,
+                            }, list)
+                            round(itemButton, 6)
+                            local itemText = text(itemButton, value, 10, active and T.Text or T.Soft, active)
+                            itemText.Position = UDim2.fromOffset(10, 0)
+                            itemText.Size = UDim2.new(1, -36, 1, 0)
+                            itemText.ZIndex = 74
+                            if active then
+                                local mark = text(itemButton, multi and "✓" or "•", 12, T.Text, true, Enum.TextXAlignment.Center)
+                                mark.Position = UDim2.new(1, -28, 0, 0)
+                                mark.Size = UDim2.fromOffset(20, 32)
+                                mark.ZIndex = 74
+                            end
+                            itemButton.Activated:Connect(function()
+                                playSound("click")
+                                choose(value)
+                                if not multi then closeModal() else render() end
+                            end)
+                            itemButton.MouseEnter:Connect(function()
+                                tween(itemButton, 0.1, { BackgroundColor3 = T.Surface3 })
+                                playSound("hover")
+                            end)
+                            itemButton.MouseLeave:Connect(function()
+                                tween(itemButton, 0.1, { BackgroundColor3 = active and T.Surface3 or T.Surface2 })
+                            end)
+                        end
+                    end
+                    setCanvas(list, layout, 8)
+                end
+                search:GetPropertyChangedSignal("Text"):Connect(render)
+                render()
+                playSound("open")
+                tween(panel, 0.16, { Size = UDim2.fromOffset(350, 375) })
+            end
+
+            local function picker(c, fallback)
+                local row = titled(c.Text or fallback, c.Desc, 250)
+                local button = slot(row, "TextButton", 250, 44, 16)
+                local shown = text(button, "", 12, T.Text, true)
+                shown.Position, shown.Size = UDim2.fromOffset(14, 0), UDim2.new(1, -48, 1, 0)
+                icon(button, "down", 14, T.Muted, UDim2.new(1, -28, 0.5, -7))
+                return row, button, shown
+            end
+
+            function section:AddDropdown(c)
+                c = c or {}
+                local options = c.Options or {}
+                local value = c.Default
+                if value == nil then value = options[1] end
+                local row, button, shown = picker(c, "Select")
+                local control = { Frame = row }
+                local function set(v, notify)
+                    value = v
+                    shown.Text = tostring(value or "Choose...")
+                    if notify then safeCallback(c.Callback, value) end
+                end
+                set(value, false)
+                function control:Set(v) set(v, false) end
+                function control:Get() return value end
+                function control:SetOptions(new)
+                    options = new or {}
+                    if value and not table.find(options, value) then set(options[1], true) end
+                end
+                button.Activated:Connect(function()
+                    playSound("click")
+                    openOptions(c.Text or "Select", function() return options end, value, false, function(v) set(v, true) end)
+                end)
+                return control
+            end
+
+            function section:AddMultiDropdown(c)
+                c = c or {}
+                local options = c.Options or {}
+                local values = table.clone(c.Default or {})
+                local row, button, shown = picker(c, "Select multiple")
+                local control = { Frame = row }
+                local function update(notify)
+                    shown.Text = #values > 0 and table.concat(values, ", ") or "Choose..."
+                    if notify then safeCallback(c.Callback, table.clone(values)) end
+                end
+                update(false)
+                function control:Get() return table.clone(values) end
+                function control:Set(new) values = table.clone(new or {}); update(false) end
+                function control:SetOptions(new) options = new or {} end
+                button.Activated:Connect(function()
+                    playSound("click")
+                    openOptions(c.Text or "Select multiple", function() return options end, values, true, function(choice)
+                        local index = table.find(values, choice)
+                        if index then table.remove(values, index) else table.insert(values, choice) end
+                        update(true)
+                    end)
+                end)
+                return control
+            end
+
+            function section:AddSlider(c)
+                c = c or {}
+                local minimum, maximum = tonumber(c.Min) or 0, tonumber(c.Max) or 100
+                local step, value = tonumber(c.Step) or 1, nil
+                local row = titled(c.Text or "Slider", c.Desc, 340)
+                local box = slot(row, "Frame", 70, 44, 16)
+                local valueLabel = text(box, "", 13, T.Text, true, Enum.TextXAlignment.Center)
+                valueLabel.Size = UDim2.fromScale(1, 1)
+                local hit = make("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -100, 0.5, 0),
+                    Size = UDim2.fromOffset(240, 36), BackgroundTransparency = 1, Text = "" }, row)
+                local track = make("Frame", { Position = UDim2.new(0, 0, 0.5, -3), Size = UDim2.new(1, 0, 0, 6),
+                    BackgroundColor3 = Color3.fromRGB(8, 8, 12), BorderSizePixel = 0 }, hit)
+                stroke(track, Color3.fromRGB(62, 64, 78), 0, 1)
+                local fill = make("Frame", { BackgroundColor3 = T.Text, BorderSizePixel = 0 }, track)
+                local knob = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(10, 22),
+                    BackgroundColor3 = T.Text, BorderSizePixel = 0 }, track)
+                stroke(knob, Color3.new(), 0.3, 2)
+                if compact then
+                    box.AnchorPoint, box.Position, box.Size = Vector2.new(1, 1), UDim2.new(1, -16, 1, -14), UDim2.fromOffset(70, 40)
+                    hit.AnchorPoint, hit.Position, hit.Size = Vector2.new(0, 1), UDim2.new(0, 20, 1, -16), UDim2.new(1, -126, 0, 36)
+                end
+                local control, dragging = { Frame = row }, false
+                local function set(v, notify)
+                    v = math.clamp(tonumber(v) or minimum, minimum, maximum)
+                    v = math.clamp(minimum + math.floor((v - minimum) / step + 0.5) * step, minimum, maximum)
+                    value = v
+                    local alpha = (v - minimum) / math.max(maximum - minimum, 1e-6)
+                    fill.Size, knob.Position = UDim2.fromScale(alpha, 1), UDim2.fromScale(alpha, 0.5)
+                    valueLabel.Text = tostring(math.floor(v * 1000 + 0.5) / 1000)
+                    if notify then safeCallback(c.Callback, v) end
+                end
+                set(c.Default or minimum, false)
+                local function fromInput(input)
+                    local alpha = math.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+                    set(minimum + alpha * (maximum - minimum), true)
+                end
+                function control:Set(v) set(v, false) end
+                function control:Get() return value end
+                local function pressed(input)
+                    return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+                end
+                hit.InputBegan:Connect(function(input)
+                    if pressed(input) then dragging = true; fromInput(input) end
+                end)
+                table.insert(window._modals, UserInputService.InputChanged:Connect(function(input)
+                    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                        fromInput(input)
+                    end
+                end))
+                table.insert(window._modals, UserInputService.InputEnded:Connect(function(input)
+                    if pressed(input) then dragging = false end
+                end))
+                return control
+            end
+
+            function section:AddInput(c)
+                c = c or {}
+                local row = titled(c.Text or "Input", c.Desc, 250)
+                local field = slot(row, "TextBox", 250, 44, 16, c.Default or "")
+                field.PlaceholderText, field.PlaceholderColor3 = c.Placeholder or "Type here...", T.Muted
+                field.ClearTextOnFocus = false
+                field.FocusLost:Connect(function(enter)
+                    if enter or c.CallbackOnFocusLost ~= false then safeCallback(c.Callback, field.Text) end
+                end)
+                return { Frame = row, Input = field, Get = function() return field.Text end,
+                    Set = function(_, v) field.Text = tostring(v) end }
+            end
+
+            function section:AddKeybind(c)
+                c = c or {}
+                local value = c.Default or Enum.KeyCode.RightShift
+                local row = titled(c.Text or "Keybind", c.Desc, 130)
+                local button = slot(row, "TextButton", 130, 44, 16, string.upper(value.Name))
+                local waiting = false
+                local function show() button.Text = string.upper(value.Name) end
+                button.Activated:Connect(function() waiting = true; button.Text = "..."; playSound("open") end)
+                table.insert(window._modals, UserInputService.InputBegan:Connect(function(input, processed)
+                    if not waiting or processed or input.KeyCode == Enum.KeyCode.Unknown then return end
+                    waiting = false
+                    if input.KeyCode ~= Enum.KeyCode.Escape then
+                        value = input.KeyCode
+                        safeCallback(c.Callback, value)
+                        playSound("success")
+                    end
+                    show()
+                end))
+                return { Frame = row, Get = function() return value end, Set = function(_, v) value = v; show() end }
+            end
+
+            function section:AddColorPicker(colorConfig)
+                colorConfig = colorConfig or {}
+                local value = colorConfig.Default or Color3.fromRGB(220, 220, 220)
+                local presets = colorConfig.Presets or {
+                    Color3.fromRGB(232, 232, 232), Color3.fromRGB(170, 177, 188),
+                    Color3.fromRGB(123, 133, 149), Color3.fromRGB(177, 145, 132),
+                    Color3.fromRGB(150, 173, 154), Color3.fromRGB(140, 160, 190),
+                    Color3.fromRGB(188, 156, 190), Color3.fromRGB(209, 183, 129),
+                }
+                local row = titled(colorConfig.Text or "Color", colorConfig.Desc, 80)
+                local swatch = make("TextButton", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -12, 0.5, 0),
+                    Size = UDim2.fromOffset(80, 44),
+                    BackgroundColor3 = value,
+                    BorderSizePixel = 0,
+                    Text = "",
+                    AutoButtonColor = false,
+                }, row)
+                round(swatch, 5)
+                stroke(swatch, T.Border, 0, 1)
+                swatch.MouseEnter:Connect(function() playSound("hover") end)
+                swatch.Activated:Connect(function()
+                    closeModal()
+                    local overlay = make("Frame", {
+                        Size = UDim2.fromScale(1, 1),
+                        BackgroundColor3 = Color3.new(0, 0, 0),
+                        BackgroundTransparency = 0.42,
+                        ZIndex = 70,
+                    }, main)
+                    window._activeModal = overlay
+                    local dismiss = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 70 }, overlay)
+                    dismiss.Activated:Connect(closeModal)
+                    local panel = make("Frame", {
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        Position = UDim2.fromScale(0.5, 0.5),
+                        Size = UDim2.fromOffset(270, 160),
+                        BackgroundColor3 = T.Surface,
+                        BorderSizePixel = 0,
+                        ZIndex = 71,
+                    }, overlay)
+                    round(panel, 9); stroke(panel, T.Border, 0, 1)
+                    local head = text(panel, string.upper(colorConfig.Text or "COLOR"), 10, T.Text, true)
+                    head.Position = UDim2.fromOffset(12, 8); head.Size = UDim2.new(1, -24, 0, 22)
+                    for index, color in ipairs(presets) do
+                        local x = 12 + ((index - 1) % 4) * 60
+                        local y = 40 + math.floor((index - 1) / 4) * 48
+                        local item = make("TextButton", {
+                            Position = UDim2.fromOffset(x, y),
+                            Size = UDim2.fromOffset(46, 34),
+                            BackgroundColor3 = color,
+                            BorderSizePixel = 0,
+                            Text = "",
+                            ZIndex = 72,
+                        }, panel)
+                        round(item, 6); stroke(item, T.Border, 0.4, 1)
+                        item.MouseEnter:Connect(function() playSound("hover") end)
+                        item.Activated:Connect(function()
+                            value = color; swatch.BackgroundColor3 = color
+                            safeCallback(colorConfig.Callback, value)
+                            closeModal(); playSound("success")
+                        end)
+                    end
+                    playSound("open")
+                end)
+                return {
+                    Frame = row,
+                    Get = function() return value end,
+                    Set = function(_, newValue) value = newValue; swatch.BackgroundColor3 = value end,
+                }
+            end
+
+            function section:AddWeaponSkinSelector(selectorConfig)
+                selectorConfig = selectorConfig or {}
+                local card = make("Frame", { Size = UDim2.new(1, 0, 0, selectorConfig.Height or 640),
+                    ClipsDescendants = true }, body)
+                settingsHeader(card)
+                stroke(card, Color3.fromRGB(70, 72, 86), 0.1, 2)
+                register(card, selectorConfig.Title or "weapon skin")
+
+                local head = text(card, selectorConfig.Title or "WEAPON SKIN STUDIO", 14, T.Text, true)
+                head.Position = UDim2.fromOffset(16, 10)
+                head.Size = UDim2.new(1, -32, 0, 23)
+                local sub = text(card, selectorConfig.Description or "Select a weapon, choose a finish, then save its local assignment.", 10, T.Muted, false)
+                sub.Position = UDim2.fromOffset(16, 34)
+                sub.Size = UDim2.new(1, -32, 0, 18)
+
+                local contentArea = make("Frame", {
+                    Position = UDim2.fromOffset(16, 64),
+                    Size = UDim2.new(1, -32, 1, -126),
+                    BackgroundTransparency = 1,
+                }, card)
+                local left = make("Frame", {
+                    Size = UDim2.new(0.36, -6, 1, 0),
+                    BackgroundColor3 = T.Background,
+                    BackgroundTransparency = 0.35,
+                    BorderSizePixel = 1,
+                    BorderColor3 = T.Border,
+                }, contentArea)
+                local right = make("Frame", {
+                    Position = UDim2.new(0.36, 6, 0, 0),
+                    Size = UDim2.new(0.64, -6, 1, 0),
+                    BackgroundColor3 = T.Background,
+                    BackgroundTransparency = 0.35,
+                    BorderSizePixel = 1,
+                    BorderColor3 = T.Border,
+                }, contentArea)
+
+                local weaponHeading = text(left, "YOUR WEAPONS", 12, T.Soft, true)
+                weaponHeading.Position = UDim2.fromOffset(14, 10)
+                weaponHeading.Size = UDim2.new(1, -28, 0, 20)
+                local weaponSearch = make("TextBox", {
+                    Position = UDim2.fromOffset(12, 36),
+                    Size = UDim2.new(1, -24, 0, 44),
+                    BackgroundColor3 = Color3.fromRGB(10, 10, 14),
+                    BackgroundTransparency = 0.18,
+                    BorderSizePixel = 0,
+                    PlaceholderText = "Search weapons...",
+                    PlaceholderColor3 = T.Muted,
+                    Text = "",
+                    TextColor3 = T.Text,
+                    TextSize = 11,
+                    Font = Enum.Font.Gotham,
+                    ClearTextOnFocus = false,
+                }, left)
+                stroke(weaponSearch, Color3.fromRGB(70, 72, 86), 0.3, 1)
+                stroke(weaponSearch, Color3.fromRGB(0, 0, 0), 0.55, 1)
+                weaponSearch.TextXAlignment = Enum.TextXAlignment.Left
+                make("UIPadding", { PaddingLeft = UDim.new(0, 44) }, weaponSearch)
+                icon(weaponSearch, "search", 17, T.Muted, UDim2.new(0, -30, 0.5, -8))
+                weaponSearch.MouseEnter:Connect(function() playSound("hover") end)
+                local weaponList = makeScroll(left, "WeaponList",
+                    UDim2.new(1, -24, 1, -96), UDim2.fromOffset(12, 90), 5)
+                local weaponLayout = make("UIListLayout", { Padding = UDim.new(0, 11), SortOrder = Enum.SortOrder.LayoutOrder }, weaponList)
+                make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
+                    PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }, weaponList)
+
+                local skinHeading = text(right, "AVAILABLE FINISHES", 12, T.Soft, true)
+                skinHeading.Position = UDim2.fromOffset(14, 10)
+                skinHeading.Size = UDim2.new(1, -28, 0, 20)
+                local skinSearch = make("TextBox", {
+                    Position = UDim2.fromOffset(12, 36),
+                    Size = UDim2.new(1, -24, 0, 44),
+                    BackgroundColor3 = Color3.fromRGB(10, 10, 14),
+                    BackgroundTransparency = 0.18,
+                    BorderSizePixel = 0,
+                    PlaceholderText = "Search finishes...",
+                    PlaceholderColor3 = T.Muted,
+                    Text = "",
+                    TextColor3 = T.Text,
+                    TextSize = 11,
+                    Font = Enum.Font.Gotham,
+                    ClearTextOnFocus = false,
+                }, right)
+                stroke(skinSearch, Color3.fromRGB(70, 72, 86), 0.3, 1)
+                stroke(skinSearch, Color3.fromRGB(0, 0, 0), 0.55, 1)
+                skinSearch.TextXAlignment = Enum.TextXAlignment.Left
+                make("UIPadding", { PaddingLeft = UDim.new(0, 44) }, skinSearch)
+                icon(skinSearch, "search", 17, T.Muted, UDim2.new(0, -30, 0.5, -8))
+                skinSearch.MouseEnter:Connect(function() playSound("hover") end)
+                local skinList = makeScroll(right, "SkinList",
+                    UDim2.new(1, -24, 1, -96), UDim2.fromOffset(12, 90), 5)
+                local skinLayout = make("UIListLayout", { Padding = UDim.new(0, 11), SortOrder = Enum.SortOrder.LayoutOrder }, skinList)
+                make("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
+                    PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }, skinList)
+
+                local footer = make("Frame", {
+                    Position = UDim2.new(0, 16, 1, -52),
+                    Size = UDim2.new(1, -32, 0, 40),
+                    BackgroundTransparency = 1,
+                }, card)
+                local status = text(footer, "Choose a weapon to see its finishes.", 10, T.Muted, false)
+                status.Position = UDim2.fromOffset(0, 0)
+                status.Size = UDim2.new(1, -260, 1, 0)
+                status.TextWrapped = true
+
+                local resetButton = make("TextButton", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -128, 0.5, 0),
+                    Size = UDim2.fromOffset(116, 34),
+                    BackgroundColor3 = T.Surface3,
+                    BorderSizePixel = 0,
+                    Text = "RESET",
+                    TextColor3 = T.Soft,
+                    TextSize = 10,
+                    Font = Enum.Font.GothamBold,
+                    AutoButtonColor = false,
+                }, footer)
+                stroke(resetButton, T.Border, 0.35, 1)
+                local applyButton = make("TextButton", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, 0, 0.5, 0),
+                    Size = UDim2.fromOffset(116, 34),
+                    BackgroundColor3 = T.Surface3,
+                    BorderSizePixel = 0,
+                    Text = "APPLY & SAVE",
+                    TextColor3 = T.Text,
+                    TextSize = 10,
+                    Font = Enum.Font.GothamBold,
+                    AutoButtonColor = false,
+                }, footer)
+                stroke(applyButton, T.Border, 0.1, 1)
+
+                local weapons = {}
+                local currentWeapon
+                local currentSkin
+                local ownedSet = {}
+                local control = {}
+
+                local function clearList(list, layout)
+                    for _, child in ipairs(list:GetChildren()) do
+                        if child:IsA("GuiObject") and child ~= layout then child:Destroy() end
+                    end
+                end
+
+                local function setStatus(message, kind)
+                    status.Text = tostring(message or "")
+                    status.TextColor3 = (kind == "success") and T.Good or ((kind == "error") and T.Bad or T.Muted)
+                end
+
+                local function renderSkins()
+                    clearList(skinList, skinLayout)
+                    ownedSet = {}
+                    if currentWeapon and type(selectorConfig.GetOwnedSkins) == "function" then
+                        local ok, result = pcall(selectorConfig.GetOwnedSkins, currentWeapon)
+                        if ok and type(result) == "table" then
+                            for key, value in pairs(result) do
+                                if type(key) == "number" then ownedSet[tostring(value)] = true
+                                elseif value then ownedSet[tostring(key)] = true end
+                            end
+                        end
+                    end
+                    local options = {}
+                    if currentWeapon and type(selectorConfig.GetSkins) == "function" then
+                        local ok, result = pcall(selectorConfig.GetSkins, currentWeapon)
+                        if ok and type(result) == "table" then options = result end
+                    end
+                    local assigned
+                    if currentWeapon and type(selectorConfig.GetAssignedSkin) == "function" then
+                        local ok, result = pcall(selectorConfig.GetAssignedSkin, currentWeapon)
+                        if ok then assigned = result end
+                    end
+                    local validCurrent = currentSkin and table.find(options, currentSkin)
+                    if not validCurrent then
+                        currentSkin = assigned or (table.find(options, "DEFAULT_SKIN") and "DEFAULT_SKIN") or options[1]
+                    end
+
+                    local query = string.lower(skinSearch.Text)
+                    for _, skinName in ipairs(options) do
+                        skinName = tostring(skinName)
+                        if query == "" or string.find(string.lower(skinName), query, 1, true) then
+                            local selected = currentSkin == skinName
+                            local isOwned = ownedSet[skinName] == true
+                            local button = make("TextButton", {
+                                Size = UDim2.new(1, -8, 0, 72),
+                                BackgroundColor3 = Color3.new(1, 1, 1),
+                                BackgroundTransparency = 0.18,
+                                BorderSizePixel = 0,
+                                Text = "",
+                                AutoButtonColor = false,
+                                }, skinList)
+                            local setSurface = settingsSurface(button, selected)
+                            if selected then
+                                make("Frame", { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = T.Text,
+                                    BorderSizePixel = 0 }, button)
+                            end
+                            local nameLabel = text(button, skinName:gsub("_", " "), 15, selected and T.Text or T.Soft, selected)
+                            nameLabel.Position = UDim2.fromOffset(16, 11)
+                            nameLabel.Size = UDim2.new(1, -164, 0, 23)
+                            local tag = text(button, isOwned and "OWNED" or "LOCAL PREVIEW", 9, isOwned and T.Good or T.Muted, true, Enum.TextXAlignment.Right)
+                            tag.Position = UDim2.new(1, -148, 0, 11)
+                            tag.Size = UDim2.fromOffset(132, 22)
+                            local detail = text(button, isOwned and "IN YOUR COLLECTION" or "CATALOG VISUAL", 9, T.Muted, false)
+                            detail.Position = UDim2.fromOffset(16, 39)
+                            detail.Size = UDim2.new(1, -32, 0, 16)
+                            button.Activated:Connect(function()
+                                currentSkin = skinName
+                                playSound("click")
+                                renderSkins()
+                                setStatus((ownedSet[skinName] and "Owned finish" or "Catalog-only visual preview") .. " selected: " .. skinName, "normal")
+                            end)
+                            button.MouseEnter:Connect(function()
+                                setSurface(true)
+                                playSound("hover")
+                            end)
+                            button.MouseLeave:Connect(function()
+                                setSurface(selected)
+                            end)
+                        end
+                    end
+                    setCanvas(skinList, skinLayout, 6)
+                end
+
+                local renderWeapons
+                local function selectWeapon(weaponId)
+                    currentWeapon = weaponId
+                    currentSkin = nil
+                    skinSearch.Text = ""
+                    renderWeapons()
+                    renderSkins()
+                    local assigned
+                    if type(selectorConfig.GetAssignedSkin) == "function" then
+                        local ok, result = pcall(selectorConfig.GetAssignedSkin, weaponId)
+                        if ok then assigned = result end
+                    end
+                    setStatus(assigned and ("Saved assignment: " .. assigned) or ("No saved finish for " .. weaponId .. "."), "normal")
+                    if type(selectorConfig.OnWeaponSelected) == "function" then
+                        safeCallback(selectorConfig.OnWeaponSelected, weaponId)
+                    end
+                end
+
+                renderWeapons = function()
+                    clearList(weaponList, weaponLayout)
+                    local query = string.lower(weaponSearch.Text)
+                    for _, item in ipairs(weapons) do
+                        local id = item.Id or item.id or item.Name or item.name
+                        local displayName = item.Name or item.name or id
+                        if id and (query == "" or string.find(string.lower(tostring(displayName)), query, 1, true) or string.find(string.lower(tostring(id)), query, 1, true)) then
+                            local selected = currentWeapon == id
+                            local button = make("TextButton", {
+                                Size = UDim2.new(1, -8, 0, 72),
+                                BackgroundColor3 = Color3.new(1, 1, 1),
+                                BackgroundTransparency = 0.18,
+                                BorderSizePixel = 0,
+                                Text = "",
+                                AutoButtonColor = false,
+                                }, weaponList)
+                            local setSurface = settingsSurface(button, selected)
+                            if selected then
+                                make("Frame", { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = T.Text,
+                                    BorderSizePixel = 0 }, button)
+                            end
+                            local nameLabel = text(button, displayName, 15, selected and T.Text or T.Soft, true)
+                            nameLabel.Position = UDim2.fromOffset(16, 11)
+                            nameLabel.Size = UDim2.new(1, -30, 0, 23)
+                            local meta = text(button, tostring(item.OwnedSkinCount or item.ownedSkinCount or 0) .. " OWNED ITEM(S)", 9, T.Muted, false)
+                            meta.Position = UDim2.fromOffset(16, 40)
+                            meta.Size = UDim2.new(1, -30, 0, 16)
+                            button.Activated:Connect(function()
+                                playSound("click")
+                                selectWeapon(id)
+                            end)
+                            button.MouseEnter:Connect(function()
+                                setSurface(true)
+                                playSound("hover")
+                            end)
+                            button.MouseLeave:Connect(function()
+                                setSurface(selected)
+                            end)
+                        end
+                    end
+                    setCanvas(weaponList, weaponLayout, 6)
+                end
+
+                function control:Refresh()
+                    local ok, result = pcall(selectorConfig.GetWeapons or function() return {} end)
+                    weapons = (ok and type(result) == "table") and result or {}
+                    table.sort(weapons, function(a, b)
+                        local an = tostring(a.Name or a.name or a.Id or a.id)
+                        local bn = tostring(b.Name or b.name or b.Id or b.id)
+                        return an:lower() < bn:lower()
+                    end)
+                    renderWeapons()
+                    if currentWeapon then
+                        local exists = false
+                        for _, item in ipairs(weapons) do
+                            if (item.Id or item.id or item.Name or item.name) == currentWeapon then exists = true break end
+                        end
+                        if not exists then currentWeapon = nil; currentSkin = nil end
+                    end
+                    if currentWeapon then
+                        renderSkins()
+                    elseif #weapons > 0 then
+                        selectWeapon(weapons[1].Id or weapons[1].id or weapons[1].Name or weapons[1].name)
+                    else
+                        clearList(skinList, skinLayout)
+                        setStatus("No owned weapons found. Refresh the inventory and try again.", "error")
+                    end
+                    return #weapons
+                end
+
+                function control:GetSelection()
+                    return currentWeapon, currentSkin
+                end
+                function control:SetStatus(message, kind)
+                    setStatus(message, kind)
+                end
+
+                weaponSearch:GetPropertyChangedSignal("Text"):Connect(renderWeapons)
+                skinSearch:GetPropertyChangedSignal("Text"):Connect(renderSkins)
+
+                applyButton.Activated:Connect(function()
+                    if not currentWeapon or not currentSkin then
+                        setStatus("Select a weapon and finish first.", "error")
+                        return
+                    end
+                    playSound("click")
+                    local ok, resultA, resultB = safeCallback(selectorConfig.OnApply, currentWeapon, currentSkin)
+                    if not ok then
+                        setStatus(resultA or "Apply callback failed.", "error")
+                    elseif resultA == false then
+                        setStatus(resultB or "Could not save assignment.", "error")
+                    else
+                        setStatus(resultB or ("Saved " .. currentSkin .. " for " .. currentWeapon .. "."), "success")
+                        playSound("success")
+                    end
+                end)
+                applyButton.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.Bold)
+                applyButton.MouseEnter:Connect(function() tween(applyButton, 0.1, { BackgroundColor3 = T.Border }); playSound("hover") end)
+                applyButton.MouseLeave:Connect(function() tween(applyButton, 0.1, { BackgroundColor3 = T.Surface3 }) end)
+
+                resetButton.Activated:Connect(function()
+                    if not currentWeapon then
+                        setStatus("Select a weapon first.", "error")
+                        return
+                    end
+                    playSound("click")
+                    local ok, resultA, resultB = safeCallback(selectorConfig.OnReset, currentWeapon)
+                    if not ok or resultA == false then
+                        setStatus(resultB or "Could not reset this weapon.", "error")
+                    else
+                        currentSkin = "DEFAULT_SKIN"
+                        renderSkins()
+                        setStatus(resultB or ("Reset " .. currentWeapon .. " to its default finish."), "success")
+                        playSound("success")
+                    end
+                end)
+                resetButton.FontFace = Font.new("rbxasset://fonts/families/BuilderExtended.json", Enum.FontWeight.Bold)
+                resetButton.MouseEnter:Connect(function() tween(resetButton, 0.1, { BackgroundColor3 = T.Border }); playSound("hover") end)
+                resetButton.MouseLeave:Connect(function() tween(resetButton, 0.1, { BackgroundColor3 = T.Surface3 }) end)
+
+                control:Refresh()
+                return control
+            end
+
+            return section
+            end
+            return container(sectionFrame, false)
+        end
+
+        table.insert(window.Tabs, tab)
+        if #window.Tabs == 1 then tab:Select() end
+        return tab
+    end
+
+    setmetatable(window, WindowMethods)
+    return window
+end
+
+return Library
